@@ -54,6 +54,10 @@ export function applyExecutionEvent(
       };
     case "execution.cancelled":
       return { ...next, status: transition(execution, "cancelled"), completedAt: at };
+    case "agent.step.started": {
+      const { step, attempt = 1 } = event.data;
+      return { ...next, currentStep: { step, attempt } };
+    }
     case "agent.step.completed": {
       const { usage } = event.data;
       return {

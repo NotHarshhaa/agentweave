@@ -1,0 +1,29 @@
+{
+  "name": "@agentweave/prototype-durable-execution",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tests whether an agent run survives a crash on the Workflow SDK and PostgreSQL",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "crash-test": "nitro build && node --env-file-if-exists=../../.env scripts/crash-test.ts"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/agent-runtime": "workspace:*",
+    "@agentweave/database": "workspace:*",
+    "@agentweave/providers": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "@ai-sdk/workflow": "^2.0.144",
+    "@workflow/world-postgres": "^5.9.0",
+    "ai": "catalog:",
+    "nitro": "3.0.26122300",
+    "pg": "catalog:",
+    "workflow": "^5.13.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/pg": "catalog:"
+  }
+}

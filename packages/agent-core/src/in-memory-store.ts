@@ -1,5 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import type { AgentDefinition } from "./agent.js";
+import { assertAttemptMayAppend, numberEvents, planAttempt } from "./attempts.js";
+import type {
+  Attempt,
+  AttemptEventDraft,
+  AttemptStart,
+  AttemptWork,
+  TerminalEventDraft,
+} from "./attempts.js";
 import { ExecutionNotFoundError } from "./errors.js";
 import type { ExecutionEvent, ExecutionRecord, ToolInvocationRecord } from "./execution.js";
 import { applyExecutionEvent, isTerminalStatus } from "./lifecycle.js";
@@ -40,6 +48,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
       metadata,
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       lastSequence: 0,
+      currentStep: null,
       createdAt: new Date(),
       startedAt: null,
       completedAt: null,
@@ -52,24 +61,44 @@ export class InMemoryExecutionStore implements ExecutionStore {
     executionId: string,
     events: readonly ExecutionEvent[],
   ): Promise<ExecutionRecord> {
-    const entry = this.#entries.get(executionId);
-    if (!entry) throw new ExecutionNotFoundError(executionId);
+    return structuredClone(append(this.#entry(executionId), events));
+  }
 
-    // Validates the whole batch before changing anything.
-    const record = events.reduce(applyExecutionEvent, entry.record);
-    entry.record = record;
-    for (const event of structuredClone(events)) {
-      entry.events.push(event);
-      applyToolEvent(entry.tools, event);
+  async startAttempt(executionId: string, work: AttemptWork): Promise<AttemptStart> {
+    const entry = this.#entry(executionId);
+    const { start, events } = planAttempt(entry.record, work, findInvocation(entry, work));
+    const timestamp = new Date().toISOString();
+    append(
+      entry,
+      numberEvents(
+        entry.record,
+        events.map((event) => ({ ...event, timestamp })),
+      ),
+    );
+    return structuredClone(start);
+  }
+
+  async appendToAttempt(
+    attempt: Attempt,
+    drafts: readonly AttemptEventDraft[],
+  ): Promise<ExecutionEvent[]> {
+    const entry = this.#entry(attempt.executionId);
+    assertAttemptMayAppend(entry.record, attempt, findInvocation(entry, attempt.work), drafts);
+    const events = numberEvents(entry.record, drafts);
+    append(entry, events);
+    return structuredClone(events);
+  }
+
+  async finishExecution(
+    executionId: string,
+    outcome: TerminalEventDraft,
+  ): Promise<ExecutionRecord> {
+    const entry = this.#entry(executionId);
+    if (!isTerminalStatus(entry.record.status)) {
+      const timestamp = new Date().toISOString();
+      append(entry, numberEvents(entry.record, [{ ...outcome, timestamp }]));
     }
-    if (isTerminalStatus(record.status)) {
-      for (const tool of entry.tools) {
-        if (tool.status !== "running") continue;
-        tool.status = "interrupted";
-        tool.completedAt = record.completedAt;
-      }
-    }
-    return structuredClone(record);
+    return structuredClone(entry.record);
   }
 
   async getExecution(executionId: string): Promise<ExecutionRecord | null> {
@@ -100,14 +129,57 @@ export class InMemoryExecutionStore implements ExecutionStore {
   async listToolInvocations(executionId: string): Promise<ToolInvocationRecord[]> {
     return structuredClone(this.#entries.get(executionId)?.tools ?? []);
   }
+
+  #entry(executionId: string): Entry {
+    const entry = this.#entries.get(executionId);
+    if (!entry) throw new ExecutionNotFoundError(executionId);
+    return entry;
+  }
+}
+
+function append(entry: Entry, events: readonly ExecutionEvent[]): ExecutionRecord {
+  // Validates the whole batch before changing anything.
+  const record = events.reduce(applyExecutionEvent, entry.record);
+  entry.record = record;
+  for (const event of structuredClone(events)) {
+    entry.events.push(event);
+    applyToolEvent(entry.tools, event);
+  }
+  if (isTerminalStatus(record.status)) {
+    for (const tool of entry.tools) {
+      if (tool.status !== "running") continue;
+      tool.status = "interrupted";
+      tool.completedAt = record.completedAt;
+    }
+  }
+  return record;
+}
+
+function findInvocation({ tools }: Entry, work: AttemptWork): ToolInvocationRecord | null {
+  if (work.type === "model") return null;
+  return findTool(tools, work) ?? null;
+}
+
+function findTool(
+  tools: ToolInvocationRecord[],
+  call: { step: number; toolCallId: string },
+): ToolInvocationRecord | undefined {
+  return tools.find(({ step, toolCallId }) => step === call.step && toolCallId === call.toolCallId);
 }
 
 function applyToolEvent(tools: ToolInvocationRecord[], event: ExecutionEvent): void {
   if (event.type === "tool.call.started") {
+    const { attempt = 1, ...call } = event.data;
+    if (attempt > 1) {
+      const interrupted = findTool(tools, call);
+      if (interrupted) interrupted.attempts = attempt;
+      return;
+    }
     tools.push({
       executionId: event.executionId,
-      ...event.data,
+      ...call,
       status: "running",
+      attempts: 1,
       output: null,
       error: null,
       startedAt: new Date(event.timestamp),
@@ -117,9 +189,7 @@ function applyToolEvent(tools: ToolInvocationRecord[], event: ExecutionEvent): v
   }
   if (event.type !== "tool.call.completed" && event.type !== "tool.call.failed") return;
 
-  const tool = tools.find(
-    ({ step, toolCallId }) => step === event.data.step && toolCallId === event.data.toolCallId,
-  );
+  const tool = findTool(tools, event.data);
   if (!tool) return;
   tool.completedAt = new Date(event.timestamp);
   if (event.type === "tool.call.completed") {

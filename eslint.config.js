@@ -8,7 +8,7 @@ const aiSdkImports = {
 };
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/.turbo/**", "**/node_modules/**"] },
+  { ignores: ["**/dist/**", "**/.turbo/**", "**/node_modules/**", "**/.output/**", "**/.swc/**"] },
   js.configs.recommended,
   {
     files: ["**/*.ts"],

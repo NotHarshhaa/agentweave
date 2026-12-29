@@ -1,18 +1,26 @@
 import {
   applyExecutionEvent,
+  assertAttemptMayAppend,
   DEFAULT_EXECUTION_LIMIT,
   executionEventSchema,
   ExecutionNotFoundError,
   isTerminalStatus,
+  numberEvents,
+  planAttempt,
   toJsonValue,
 } from "@agentweave/agent-core";
 import type {
   AgentDefinition,
+  Attempt,
+  AttemptEventDraft,
+  AttemptStart,
+  AttemptWork,
   ExecutionEvent,
   ExecutionFilter,
   ExecutionRecord,
   ExecutionStore,
   NewExecution,
+  TerminalEventDraft,
   ToolInvocationRecord,
 } from "@agentweave/agent-core";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
@@ -51,39 +59,57 @@ export class PostgresExecutionStore implements ExecutionStore {
     executionId: string,
     events: readonly ExecutionEvent[],
   ): Promise<ExecutionRecord> {
-    return this.#db.transaction(async (tx) => {
-      const [row] = await selectExecutions(tx)
-        .where(eq(executions.id, executionId))
-        // Makes concurrent writers to one execution take turns, so sequence checks hold.
-        .for("update", { of: executions });
-      if (!row) throw new ExecutionNotFoundError(executionId);
+    return this.#withLock(executionId, (tx, record) =>
+      append(
+        tx,
+        record,
+        events.map((event) => storable(event)),
+      ),
+    );
+  }
 
-      const cleanEvents = events.map((event) => storable(event));
-      const record = cleanEvents.reduce(applyExecutionEvent, toExecutionRecord(row));
-      if (cleanEvents.length === 0) return record;
+  async startAttempt(executionId: string, work: AttemptWork): Promise<AttemptStart> {
+    const cleanWork = storable(work);
+    return this.#withLock(executionId, async (tx, record) => {
+      const invocation = await findInvocation(tx, executionId, cleanWork);
+      const { start, events } = planAttempt(record, cleanWork, invocation);
+      const timestamp = new Date().toISOString();
+      await append(
+        tx,
+        record,
+        numberEvents(
+          record,
+          events.map((event) => ({ ...event, timestamp })),
+        ),
+      );
+      return start;
+    });
+  }
 
-      await tx
-        .insert(executionEvents)
-        .values(cleanEvents.map((event) => ({ ...event, timestamp: new Date(event.timestamp) })));
-      for (const event of cleanEvents) await applyToolEvent(tx, event);
-      if (isTerminalStatus(record.status)) {
-        await tx
-          .update(toolInvocations)
-          .set({ status: "interrupted", completedAt: record.completedAt })
-          .where(
-            and(
-              eq(toolInvocations.executionId, executionId),
-              eq(toolInvocations.status, "running"),
-            ),
-          );
-      }
+  async appendToAttempt(
+    attempt: Attempt,
+    drafts: readonly AttemptEventDraft[],
+  ): Promise<ExecutionEvent[]> {
+    const { executionId, work } = attempt;
+    const cleanDrafts = drafts.map((draft) => storable(draft));
+    return this.#withLock(executionId, async (tx, record) => {
+      const invocation = await findInvocation(tx, executionId, work);
+      assertAttemptMayAppend(record, attempt, invocation, cleanDrafts);
+      const events = numberEvents(record, cleanDrafts);
+      await append(tx, record, events);
+      return events;
+    });
+  }
 
-      const { status, output, error, usage, lastSequence, startedAt, completedAt } = record;
-      await tx
-        .update(executions)
-        .set({ status, output, error, usage, lastSequence, startedAt, completedAt })
-        .where(eq(executions.id, executionId));
-      return record;
+  async finishExecution(
+    executionId: string,
+    outcome: TerminalEventDraft,
+  ): Promise<ExecutionRecord> {
+    const cleanOutcome = storable(outcome);
+    return this.#withLock(executionId, async (tx, record) => {
+      if (isTerminalStatus(record.status)) return record;
+      const timestamp = new Date().toISOString();
+      return append(tx, record, numberEvents(record, [{ ...cleanOutcome, timestamp }]));
     });
   }
 
@@ -137,19 +163,76 @@ export class PostgresExecutionStore implements ExecutionStore {
       .from(toolInvocations)
       .where(eq(toolInvocations.executionId, executionId))
       .orderBy(asc(toolInvocations.sequence));
-    return rows.map((row) => ({
-      executionId: row.executionId,
-      step: row.step,
-      toolCallId: row.toolCallId,
-      toolName: row.toolName,
-      status: row.status,
-      input: row.input,
-      output: row.output,
-      error: row.error,
-      startedAt: row.startedAt,
-      completedAt: row.completedAt,
-    }));
+    return rows.map(toToolInvocation);
   }
+
+  /** Runs `change` while no other writer can touch the execution, and undoes it if it throws. */
+  async #withLock<T>(
+    executionId: string,
+    change: (tx: Database, record: ExecutionRecord) => Promise<T>,
+  ): Promise<T> {
+    return this.#db.transaction(async (tx) => {
+      const [row] = await selectExecutions(tx)
+        .where(eq(executions.id, executionId))
+        .for("update", { of: executions });
+      if (!row) throw new ExecutionNotFoundError(executionId);
+      return change(tx, toExecutionRecord(row));
+    });
+  }
+}
+
+/** Stores events and what follows from them. Must run under the execution's lock. */
+async function append(
+  tx: Database,
+  execution: ExecutionRecord,
+  events: readonly ExecutionEvent[],
+): Promise<ExecutionRecord> {
+  if (events.length === 0) return execution;
+  const record = events.reduce(applyExecutionEvent, execution);
+
+  await tx
+    .insert(executionEvents)
+    .values(events.map((event) => ({ ...event, timestamp: new Date(event.timestamp) })));
+  for (const event of events) await applyToolEvent(tx, event);
+  if (isTerminalStatus(record.status)) {
+    await tx
+      .update(toolInvocations)
+      .set({ status: "interrupted", completedAt: record.completedAt })
+      .where(
+        and(eq(toolInvocations.executionId, record.id), eq(toolInvocations.status, "running")),
+      );
+  }
+
+  const { status, output, error, usage, lastSequence, currentStep, startedAt, completedAt } =
+    record;
+  await tx
+    .update(executions)
+    .set({ status, output, error, usage, lastSequence, currentStep, startedAt, completedAt })
+    .where(eq(executions.id, record.id));
+  return record;
+}
+
+async function findInvocation(
+  tx: Database,
+  executionId: string,
+  work: AttemptWork,
+): Promise<ToolInvocationRecord | null> {
+  if (work.type === "model") return null;
+  const [row] = await tx.select().from(toolInvocations).where(isToolCall(executionId, work));
+  return row ? toToolInvocation(row) : null;
+}
+
+function isToolCall(executionId: string, call: { step: number; toolCallId: string }) {
+  return and(
+    eq(toolInvocations.executionId, executionId),
+    eq(toolInvocations.step, call.step),
+    eq(toolInvocations.toolCallId, call.toolCallId),
+  );
+}
+
+function toToolInvocation(row: typeof toolInvocations.$inferSelect): ToolInvocationRecord {
+  const { id: _id, sequence: _sequence, ...invocation } = row;
+  return invocation;
 }
 
 function selectExecutions(db: Database) {
@@ -207,9 +290,17 @@ async function applyToolEvent(tx: Database, event: ExecutionEvent): Promise<void
   const at = new Date(event.timestamp);
 
   if (event.type === "tool.call.started") {
-    await tx
-      .insert(toolInvocations)
-      .values({ executionId, sequence, ...event.data, status: "running", startedAt: at });
+    const { attempt = 1, ...call } = event.data;
+    if (attempt > 1) {
+      await tx
+        .update(toolInvocations)
+        .set({ attempts: attempt })
+        .where(isToolCall(executionId, call));
+    } else {
+      await tx
+        .insert(toolInvocations)
+        .values({ executionId, sequence, ...call, status: "running", startedAt: at });
+    }
     return;
   }
   if (event.type !== "tool.call.completed" && event.type !== "tool.call.failed") return;
@@ -221,13 +312,7 @@ async function applyToolEvent(tx: Database, event: ExecutionEvent): Promise<void
         ? { status: "completed", output: event.data.output, completedAt: at }
         : { status: "failed", error: event.data.error, completedAt: at },
     )
-    .where(
-      and(
-        eq(toolInvocations.executionId, executionId),
-        eq(toolInvocations.step, event.data.step),
-        eq(toolInvocations.toolCallId, event.data.toolCallId),
-      ),
-    );
+    .where(isToolCall(executionId, event.data));
 }
 
 /** Replaces the characters that PostgreSQL rejects in text and jsonb. */

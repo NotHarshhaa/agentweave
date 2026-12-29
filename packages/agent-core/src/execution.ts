@@ -34,6 +34,9 @@ export const executionOutputSchema = z.object({
 
 const jsonSchema: z.ZodType<JsonValue> = z.json();
 
+/** Which try this is, when earlier ones were interrupted. Absent on the first. */
+const attempt = z.int().positive().optional();
+
 const toolCallFields = {
   step: z.int(),
   toolCallId: z.string(),
@@ -47,8 +50,9 @@ export const executionEventDraftSchema = z.discriminatedUnion("type", [
     data: z.object({ model: modelReferenceSchema }),
   }),
   z.object({
+    /** When a step starts again, the output it has had so far no longer counts. */
     type: z.literal("agent.step.started"),
-    data: z.object({ step: z.int() }),
+    data: z.object({ step: z.int(), attempt }),
   }),
   z.object({
     type: z.literal("agent.output.delta"),
@@ -65,7 +69,7 @@ export const executionEventDraftSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("tool.call.started"),
-    data: z.object({ ...toolCallFields, input: jsonSchema }),
+    data: z.object({ ...toolCallFields, input: jsonSchema, attempt }),
   }),
   z.object({
     type: z.literal("tool.call.completed"),
@@ -123,6 +127,8 @@ export interface ExecutionRecord {
   usage: TokenUsage;
   /** Sequence of the last recorded event, or 0 when there are none. */
   lastSequence: number;
+  /** The latest step to start, and its latest attempt. */
+  currentStep: { step: number; attempt: number } | null;
   createdAt: Date;
   startedAt: Date | null;
   completedAt: Date | null;
@@ -135,6 +141,8 @@ export interface ToolInvocationRecord {
   toolName: string;
   /** "interrupted" means the execution ended before the tool returned. */
   status: "running" | "completed" | "failed" | "interrupted";
+  /** How many times the call was started. More than 1 means that it was interrupted. */
+  attempts: number;
   input: JsonValue;
   output: JsonValue;
   error: ExecutionError | null;

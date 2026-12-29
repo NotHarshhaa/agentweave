@@ -1,13 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { numberEvents } from "@agentweave/agent-core";
 import type {
   ExecutionEvent,
   ExecutionEventDraft,
   ExecutionRecord,
   ExecutionStore,
+  TimedEventDraft,
 } from "@agentweave/agent-core";
 import { AsyncQueue } from "./async-queue.js";
-
-type PendingEvent = ExecutionEventDraft & { timestamp: string };
 
 /**
  * Records one execution's events in order, publishing each one only after it has been stored.
@@ -20,7 +19,7 @@ export class EventLog {
   readonly #store: ExecutionStore;
   readonly #onError: (error: unknown) => void;
   #record: ExecutionRecord;
-  #pending: PendingEvent[] = [];
+  #pending: TimedEventDraft[] = [];
   #writing: Promise<void> | undefined;
   #failure: { cause: unknown } | undefined;
 
@@ -61,12 +60,7 @@ export class EventLog {
       while (this.#pending.length > 0) {
         const pending = this.#pending;
         this.#pending = [];
-        const batch = pending.map((event, index): ExecutionEvent => ({
-          ...event,
-          id: randomUUID(),
-          executionId: this.#record.id,
-          sequence: this.#record.lastSequence + index + 1,
-        }));
+        const batch = numberEvents(this.#record, pending);
         this.#record = await this.#store.appendEvents(this.#record.id, batch);
         this.events.push(...batch);
       }
