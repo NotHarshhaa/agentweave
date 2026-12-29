@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — Foundation (unreleased)
+## 0.1.0 — Foundation (2026-12-29)
 
 The first version: run an agent with tools from TypeScript, and keep a record of what it did.
 
