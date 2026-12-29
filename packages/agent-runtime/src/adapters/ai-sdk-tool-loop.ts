@@ -11,13 +11,13 @@ import type {
   ExecutionEventDraft,
   ExecutionRecord,
   ExecutionStore,
-  TokenUsage,
 } from "@agentweave/agent-core";
 import type { ModelProviderRegistry } from "@agentweave/providers";
 import { ToolRegistry } from "@agentweave/tool-registry";
 import { isStepCount, ToolLoopAgent } from "ai";
-import type { LanguageModel, LanguageModelUsage, TextStreamPart, ToolSet } from "ai";
+import type { LanguageModel, TextStreamPart, ToolSet } from "ai";
 import { EventLog } from "../execution/event-log.js";
+import { errorMessage, modelSettings, toExecutionError, toTokenUsage } from "./ai-sdk-mapping.js";
 import { toAiSdkTools } from "./ai-sdk-tools.js";
 import type {
   AgentExecutionRequest,
@@ -174,14 +174,12 @@ async function runToolLoop({
   log,
   controller,
 }: Run): Promise<TerminalEvent> {
-  const { temperature, maxOutputTokens } = agent.model.settings ?? {};
   const loop = new ToolLoopAgent({
     model,
     instructions: agent.instructions,
     tools,
     stopWhen: isStepCount(agent.execution.maxSteps),
-    ...(temperature === undefined ? {} : { temperature }),
-    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...modelSettings(agent),
     // The AI SDK logs errors to the console by default. Here they are recorded as events.
     onError: () => {},
   });
@@ -257,29 +255,6 @@ function toolCall(step: number, part: { toolCallId: string; toolName: string }) 
   return { step, toolCallId: part.toolCallId, toolName: part.toolName };
 }
 
-/** Providers may leave counts out. Those count as zero. */
-function toTokenUsage(usage: LanguageModelUsage): TokenUsage {
-  const inputTokens = usage.inputTokens ?? 0;
-  const outputTokens = usage.outputTokens ?? 0;
-  return {
-    inputTokens,
-    outputTokens,
-    totalTokens: usage.totalTokens ?? inputTokens + outputTokens,
-  };
-}
-
 function failed(error: ExecutionError): TerminalEvent {
   return { type: "agent.failed", data: { error } };
-}
-
-function toExecutionError(error: unknown): ExecutionError {
-  return {
-    code: error instanceof AgentWeaveError ? error.code : "model_error",
-    message: errorMessage(error),
-  };
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : JSON.stringify(toJsonValue(error));
 }

@@ -1,8 +1,9 @@
 # Durable runs and the execution history
 
-Status: stage 1, the store, is built. The rest is not: durable runs do not work yet.
+Status: stages 1 and 2 are built. Durable runs work and survive a crash. Stage 3, which covers
+stopping work that is cancelled and the reconciler, is not built.
 
-The [prototype](../../prototypes/durable-execution/README.md) showed that a run on the Workflow SDK
+A prototype, since replaced by [the worker](../../apps/worker), showed that a run on the Workflow SDK
 survives a crash. It did not write to AgentWeave's own history. This document describes how durable
 runs do that, so that `getExecution`, `listEvents` and `listToolInvocations` work the same for every
 execution.
@@ -275,15 +276,25 @@ route must not be reachable from outside, because the PostgreSQL backend does no
    gains a stand-in model that returns new tool call ids on every call, and checks the stored history.
 3. **Cancelling, time limits and the reconciler,** each tested with a kill at its weakest point.
 
-Each stage can be merged on its own. The prototype is deleted at the end of stage 2.
+Each stage can be merged on its own. The prototype was deleted at the end of stage 2.
 
-## To prove while building
+### What stage 2 changed in this design
 
-These come from documentation or source code, or are assumptions. None has been tested:
+- **Interruptions are counted by our own attempts, not by the SDK's retries.** Those also cover a
+  database that cannot be reached, so they are set to 60, at least 5 seconds apart.
+- **A replaced step throws, and never returns a result.** The SDK would otherwise accept a result
+  from a process that has lost its work.
+- **The application does not need the providers' API keys.** It only checks that the provider is known.
+- **`DurableRuntime.start`** starts a run without following it, which `stream` cannot do.
 
-- An old attempt that fails after being replaced does not make the SDK fail the whole run. The source
-  code refuses writes from replaced workers, which suggests it does not.
+### Proved by the crash test
+
+- A worker that freezes for 60 seconds, is replaced, and then wakes up does no harm.
 - An application that is not built with Nitro can start the workflow by its id.
-- `start` with a token works together with the save-first settings.
+- `start` with a token works together with the save-first settings, and starting twice is harmless.
+- No finished model call is repeated, with a model that returns new tool call ids every time.
+
+### Still to prove
+
 - The speed cost of the save-first settings and of the extra writes.
 - Behaviour with a real model provider, and on Linux.

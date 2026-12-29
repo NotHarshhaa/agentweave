@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "registries.ts",
+        "nitro.config.ts",
+        "server/**",
+        "workflows/**",
+        "package.json",
+        "tsconfig.json"
+      ],
+      "outputs": [".output/**"]
+    }
+  }
+}

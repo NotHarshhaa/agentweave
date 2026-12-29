@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced. This prepares for runs that survive a crash. No runtime uses it yet.
+- **Runs that survive a crash.** `DurableRuntime` hands executions to the new `apps/worker`, built on the Workflow SDK and PostgreSQL. If the worker dies, another one continues from the last saved step.
+- **Interrupted tools.** Tools can set `onInterrupted: "retry"` to be run again after a crash. Otherwise the model is told that the call may or may not have taken effect. Tools also receive an `idempotencyKey`.
+- **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced.
 - Custom `ExecutionStore` implementations need three new methods: `startAttempt`, `appendToAttempt` and `finishExecution`.
 - PostgreSQL databases need `pnpm db:migrate`, which adds two columns.
+
+Known limits of durable runs, which come next in the [design](docs/design/durable-execution.md#building-it):
+
+- Cancelling is recorded at once, but a model or tool call that is already running is not stopped. It ends by itself or at the time limit, and nothing follows it.
+- If the application dies between recording an execution and starting its run, the execution stays `queued`.
 
 ## 0.1.0 — Foundation (2026-12-29)
 

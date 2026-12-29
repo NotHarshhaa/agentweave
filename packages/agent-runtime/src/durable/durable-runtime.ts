@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import { agentDefinitionSchema, executionInputSchema } from "@agentweave/agent-core";
+import type { ExecutionRecord, ExecutionStore } from "@agentweave/agent-core";
+import { UnknownProviderError } from "@agentweave/providers";
+import type { ModelProviderRegistry } from "@agentweave/providers";
+import { ToolRegistry } from "@agentweave/tool-registry";
+import { errorMessage } from "../adapters/ai-sdk-mapping.js";
+import type {
+  AgentExecutionRequest,
+  AgentExecutionStream,
+  AgentRuntime,
+} from "../interfaces/runtime.js";
+import { followExecution, waitForExecution } from "./follow.js";
+
+export interface DurableRuntimeOptions {
+  /** Must be the store that the worker uses. */
+  store: ExecutionStore;
+  /** The worker's providers and tools. Here they only serve to reject invalid requests early. */
+  providers: ModelProviderRegistry;
+  tools?: ToolRegistry;
+  /** Hands an execution to the worker. See `connectWorkflow`. */
+  startRun: (executionId: string) => Promise<void>;
+}
+
+/**
+ * Runs agents in a separate worker, where they survive a crash. This process only starts and
+ * follows them, so it may stop at any time without affecting them.
+ */
+export class DurableRuntime implements AgentRuntime {
+  readonly #store: ExecutionStore;
+  readonly #providers: ModelProviderRegistry;
+  readonly #tools: ToolRegistry;
+  readonly #startRun: (executionId: string) => Promise<void>;
+
+  constructor({ store, providers, tools = new ToolRegistry(), startRun }: DurableRuntimeOptions) {
+    this.#store = store;
+    this.#providers = providers;
+    this.#tools = tools;
+    this.#startRun = startRun;
+  }
+
+  /** Starts an execution without waiting for it, and returns its id. */
+  async start(request: Omit<AgentExecutionRequest, "abortSignal">): Promise<string> {
+    const agent = agentDefinitionSchema.parse(request.agent);
+    const input = executionInputSchema.parse(request.input);
+    // Without resolving the model, because only the worker needs the provider's API key.
+    const known = this.#providers.list();
+    if (!known.includes(agent.model.provider)) {
+      throw new UnknownProviderError(agent.model.provider, known);
+    }
+    this.#tools.resolve(agent.tools);
+
+    const { id } = await this.#store.createExecution({
+      id: randomUUID(),
+      agent,
+      input,
+      metadata: request.metadata ?? {},
+    });
+    try {
+      await this.#startRun(id);
+    } catch (error) {
+      // If the run did start after all, it finds that the execution has ended and stops.
+      await this.#store.finishExecution(id, {
+        type: "agent.failed",
+        data: { error: { code: "start_failed", message: errorMessage(error) } },
+      });
+      throw error;
+    }
+    return id;
+  }
+
+  async execute(request: AgentExecutionRequest): Promise<ExecutionRecord> {
+    const { result } = await this.stream(request);
+    return result;
+  }
+
+  async stream(request: AgentExecutionRequest): Promise<AgentExecutionStream> {
+    const { abortSignal, ...rest } = request;
+    const executionId = await this.start(rest);
+
+    let onAbort = () => {};
+    const cancelFailed = new Promise<never>((_, reject) => {
+      onAbort = () => void this.cancel(executionId, "Cancelled by the caller").catch(reject);
+    });
+    if (abortSignal?.aborted) onAbort();
+    abortSignal?.addEventListener("abort", onAbort, { once: true });
+
+    const result = Promise.race([waitForExecution(this.#store, executionId), cancelFailed]).finally(
+      () => abortSignal?.removeEventListener("abort", onAbort),
+    );
+    // Callers may read only the events.
+    result.catch(() => {});
+    return { executionId, events: followExecution(this.#store, executionId), result };
+  }
+
+  /**
+   * Cancels an execution that any process started. Returns once that is recorded: the worker
+   * notices at its next write, so a model or tool call may still finish, but nothing follows it.
+   */
+  async cancel(executionId: string, reason = "Cancelled"): Promise<void> {
+    await this.#store.finishExecution(executionId, {
+      type: "execution.cancelled",
+      data: { reason },
+    });
+  }
+}

@@ -20,7 +20,9 @@
     "db:generate": "pnpm --filter @agentweave/database db:generate",
     "db:migrate": "turbo run db:migrate --filter=@agentweave/database",
     "example": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent start",
-    "example:history": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent history"
+    "example:history": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent history",
+    "worker": "turbo run build --filter=@agentweave/worker --output-logs=errors-only && pnpm --filter @agentweave/worker migrate && pnpm --filter @agentweave/worker start",
+    "worker:crash-test": "turbo run build --filter=@agentweave/worker^... --output-logs=errors-only && pnpm --filter @agentweave/worker crash-test"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

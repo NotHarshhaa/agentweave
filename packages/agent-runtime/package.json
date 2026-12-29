@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./durable-loop": {
+      "types": "./dist/durable/loop.d.ts",
+      "default": "./dist/durable/loop.js"
+    },
+    "./workflow": {
+      "types": "./dist/workflow.d.ts",
+      "default": "./dist/workflow.js"
     }
   },
   "files": [
@@ -23,7 +31,9 @@
     "@agentweave/agent-core": "workspace:*",
     "@agentweave/providers": "workspace:*",
     "@agentweave/tool-registry": "workspace:*",
-    "ai": "catalog:"
+    "@workflow/world-postgres": "catalog:",
+    "ai": "catalog:",
+    "workflow": "catalog:"
   },
   "devDependencies": {
     "zod": "catalog:"

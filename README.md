@@ -89,6 +89,26 @@ await database.close();
 - Changing an agent's definition creates a new version of it. Each execution records the version it used.
 - Agent failures do not throw. Check `status` (`completed`, `failed` or `cancelled`) and `error`.
 
+### Runs that survive a crash
+
+`ToolLoopRuntime` runs agents in your own process, so they stop when it does. `DurableRuntime` has the same methods but hands them to a separate [worker](apps/worker). If the worker is killed, a restarted or second one continues from the last saved step.
+
+Start the worker with `pnpm worker`, then:
+
+```typescript
+import { DurableRuntime } from "@agentweave/agent-runtime";
+import { connectWorkflow } from "@agentweave/agent-runtime/workflow";
+
+const queue = connectWorkflow(process.env.DATABASE_URL!);
+const runtime = new DurableRuntime({ store, providers, tools, startRun: queue.startRun });
+
+const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns at once.
+```
+
+- The worker must have the same providers and tools: add yours in its [`registries.ts`](apps/worker/registries.ts).
+- A tool that was interrupted is not run again unless it sets `onInterrupted: "retry"`, because it may already have taken effect.
+- `followExecution(store, id, { afterSequence })` streams a run's events from any process.
+
 ### Model providers
 
 | Provider id | Provider | Environment variable |
@@ -106,10 +126,11 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | Package | Purpose |
 |---|---|
 | [`agent-core`](packages/agent-core) | Schemas for agents, executions and events, the execution lifecycle, and an in-memory store |
-| [`agent-runtime`](packages/agent-runtime) | Runs agents with the AI SDK's `ToolLoopAgent`: streaming, step and time limits, cancellation |
+| [`agent-runtime`](packages/agent-runtime) | Runs agents with the AI SDK's `ToolLoopAgent`: streaming, step and time limits, cancellation. `DurableRuntime` hands them to the worker |
 | [`providers`](packages/providers) | Model provider registry |
 | [`tool-registry`](packages/tool-registry) | Typed custom tools and a built-in calculator |
 | [`database`](packages/database) | PostgreSQL schema, migrations and execution store |
+| [`worker`](apps/worker) | Runs durable executions, and resumes them after a crash |
 
 Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces.
 
@@ -130,6 +151,7 @@ Bug reports and ideas are welcome in [issues](https://github.com/NotHarshhaa/age
 |---|---|
 | `pnpm check` | Builds, type-checks, tests and lints everything, as CI does |
 | `pnpm test` | Runs the tests. They need no database server or API key |
+| `pnpm worker:crash-test` | Kills workers and checks that their runs recover. Needs a PostgreSQL server |
 | `pnpm format` | Formats the code |
 | `pnpm db:generate` | Creates a migration after a change to the database schema |
 

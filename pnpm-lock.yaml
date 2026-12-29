@@ -188,6 +188,9 @@ catalogs:
     '@types/pg':
       specifier: ^8.0.0
       version: 8.23.1
+    '@workflow/world-postgres':
+      specifier: ^5.9.0
+      version: 5.9.0
     ai:
       specifier: ^7.1.22
       version: 7.1.22
@@ -218,6 +221,9 @@ catalogs:
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
+    workflow:
+      specifier: ^5.13.2
+      version: 5.13.2
     zod:
       specifier: ^4.6.7
       version: 4.6.7
@@ -250,6 +256,43 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
+
+  apps/worker:
+    dependencies:
+      '@agentweave/agent-core':
+        specifier: workspace:*
+        version: link:../../packages/agent-core
+      '@agentweave/agent-runtime':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime
+      '@agentweave/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@agentweave/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@agentweave/tool-registry':
+        specifier: workspace:*
+        version: link:../../packages/tool-registry
+      '@workflow/world-postgres':
+        specifier: 'catalog:'
+        version: 5.9.0(@electric-sql/pglite@0.6.4)(@types/pg@8.23.1)(supports-color@8.1.1)(typescript@6.0.3)
+      nitro:
+        specifier: 3.0.26122300
+        version: 3.0.26122300
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
+      workflow:
+        specifier: 'catalog:'
+        version: 5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
 
   examples/simple-agent:
     dependencies:
@@ -289,9 +332,15 @@ importers:
       '@agentweave/tool-registry':
         specifier: workspace:*
         version: link:../tool-registry
+      '@workflow/world-postgres':
+        specifier: 'catalog:'
+        version: 5.9.0(@electric-sql/pglite@0.6.4)(supports-color@10.2.2)(typescript@6.0.3)
       ai:
         specifier: 'catalog:'
         version: 7.1.22(zod@4.6.7)
+      workflow:
+        specifier: 'catalog:'
+        version: 5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4)
     devDependencies:
       zod:
         specifier: 'catalog:'
@@ -349,49 +398,6 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
-  prototypes/durable-execution:
-    dependencies:
-      '@agentweave/agent-core':
-        specifier: workspace:*
-        version: link:../../packages/agent-core
-      '@agentweave/agent-runtime':
-        specifier: workspace:*
-        version: link:../../packages/agent-runtime
-      '@agentweave/database':
-        specifier: workspace:*
-        version: link:../../packages/database
-      '@agentweave/providers':
-        specifier: workspace:*
-        version: link:../../packages/providers
-      '@agentweave/tool-registry':
-        specifier: workspace:*
-        version: link:../../packages/tool-registry
-      '@ai-sdk/workflow':
-        specifier: ^2.0.144
-        version: 2.0.144(workflow@5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4))(zod@4.6.7)
-      '@workflow/world-postgres':
-        specifier: ^5.9.0
-        version: 5.9.0(@electric-sql/pglite@0.6.4)(@types/pg@8.23.1)(supports-color@8.1.1)(typescript@6.0.3)
-      ai:
-        specifier: 'catalog:'
-        version: 7.1.22(zod@4.6.7)
-      nitro:
-        specifier: 3.0.26122300
-        version: 3.0.26122300
-      pg:
-        specifier: 'catalog:'
-        version: 8.23.1
-      workflow:
-        specifier: ^5.13.2
-        version: 5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4)
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
-    devDependencies:
-      '@types/pg':
-        specifier: 'catalog:'
-        version: 8.23.1
-
 packages:
 
   '@ai-sdk/anthropic@4.0.129':
@@ -433,13 +439,6 @@ packages:
   '@ai-sdk/provider@4.0.43':
     resolution: {integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==}
     engines: {node: '>=22'}
-
-  '@ai-sdk/workflow@2.0.144':
-    resolution: {integrity: sha512-rRkqcOLAwUSlkbDf0mD+i/b56tVv3GsdrAP3Wfc2ZXiTqoaQHN9Q+yBpb6WfoexLGcjTaS8cIrRstLas5OmEcA==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      workflow: ^5.1.0
-      zod: ^3.25.76 || ^4.1.8
 
   '@babel/code-frame@7.29.20':
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
@@ -1677,9 +1676,6 @@ packages:
   ajv@6.15.1:
     resolution: {integrity: sha512-mKs4JNcB+u0Oc33E0AWfBgLCy4SCWKhJHBgpwxem9SwAR4x7AOPWdz/3qhAOQdyNMDMgyE6TttQD7uacwzYj3w==}
 
-  ajv@8.21.0:
-    resolution: {integrity: sha512-Eyl0v5TPG03C86vR1zCZ0FWzVkgnLBKhjRcw9UgatB4nKgQtjdyJkfz2ZZtELcr8Mi/8hYgaHs8dDN5vRkwgTA==}
-
   ansi-align@3.0.1:
     resolution: {integrity: sha512-IOfwwBF5iczOjp/WeY4YxyjqAFMQoZufdQWDd19SEExbVLNXqvpzSJ/M7Za4/sCPmQ0+GRquoA7bGcINcxew6w==}
 
@@ -2097,9 +2093,6 @@ packages:
   fast-levenshtein@2.0.6:
     resolution: {integrity: sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==}
 
-  fast-uri@3.1.9:
-    resolution: {integrity: sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==}
-
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -2306,9 +2299,6 @@ packages:
 
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
-
-  json-schema-traverse@1.0.0:
-    resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
 
   json-schema@0.4.0:
     resolution: {integrity: sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA==}
@@ -2630,10 +2620,6 @@ packages:
 
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
-    engines: {node: '>=0.10.0'}
-
-  require-from-string@2.0.2:
-    resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
 
   resolve-from@4.0.0:
@@ -3058,15 +3044,6 @@ snapshots:
   '@ai-sdk/provider@4.0.43':
     dependencies:
       json-schema: 0.4.0
-
-  '@ai-sdk/workflow@2.0.144(workflow@5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4))(zod@4.6.7)':
-    dependencies:
-      '@ai-sdk/provider': 4.0.43
-      '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
-      ai: 7.1.22(zod@4.6.7)
-      ajv: 8.21.0
-      workflow: 5.13.2(@swc/core@1.16.30)(typescript@6.0.3)(ws@8.23.4)
-      zod: 4.6.7
 
   '@babel/code-frame@7.29.20':
     dependencies:
@@ -4118,6 +4095,53 @@ snapshots:
       - supports-color
       - typescript
 
+  '@workflow/world-postgres@5.9.0(@electric-sql/pglite@0.6.4)(supports-color@10.2.2)(typescript@6.0.3)':
+    dependencies:
+      '@workflow/errors': 5.3.3
+      '@workflow/utils': 5.2.2
+      '@workflow/world': 5.5.3
+      '@workflow/world-local': 5.7.3
+      cbor-x: 1.6.9
+      dotenv: 17.4.2
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.6.4)(@types/pg@8.23.1)(pg@8.23.1)
+      graphile-worker: 0.16.6(supports-color@10.2.2)(typescript@6.0.3)
+      pg: 8.23.1
+      ulid: 3.0.2
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@aws-sdk/client-rds-data'
+      - '@cloudflare/workers-types'
+      - '@electric-sql/pglite'
+      - '@libsql/client'
+      - '@libsql/client-wasm'
+      - '@neondatabase/serverless'
+      - '@netlify/db'
+      - '@op-engineering/op-sqlite'
+      - '@opentelemetry/api'
+      - '@planetscale/database'
+      - '@prisma/client'
+      - '@tidbcloud/serverless'
+      - '@types/better-sqlite3'
+      - '@types/pg'
+      - '@types/sql.js'
+      - '@upstash/redis'
+      - '@vercel/postgres'
+      - '@xata.io/client'
+      - better-sqlite3
+      - bun-types
+      - expo-sqlite
+      - gel
+      - knex
+      - kysely
+      - mysql2
+      - pg-native
+      - postgres
+      - prisma
+      - sql.js
+      - sqlite3
+      - supports-color
+      - typescript
+
   '@workflow/world-vercel@5.13.2':
     dependencies:
       '@vercel/functions': 3.13.0(ws@8.23.4)
@@ -4163,13 +4187,6 @@ snapshots:
       fast-json-stable-stringify: 2.1.0
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
-
-  ajv@8.21.0:
-    dependencies:
-      fast-deep-equal: 3.1.5
-      fast-uri: 3.1.9
-      json-schema-traverse: 1.0.0
-      require-from-string: 2.0.2
 
   ansi-align@3.0.1:
     dependencies:
@@ -4569,8 +4586,6 @@ snapshots:
 
   fast-levenshtein@2.0.6: {}
 
-  fast-uri@3.1.9: {}
-
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -4629,6 +4644,20 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
+  graphile-config@0.0.1-beta.18(supports-color@10.2.2):
+    dependencies:
+      '@types/interpret': 1.1.4
+      '@types/node': 22.20.8
+      '@types/semver': 7.8.0
+      chalk: 4.1.2
+      debug: 4.4.3(supports-color@10.2.2)
+      interpret: 3.1.1
+      semver: 7.8.6
+      tslib: 2.9.1
+      yargs: 17.7.3
+    transitivePeerDependencies:
+      - supports-color
+
   graphile-config@0.0.1-beta.18(supports-color@8.1.1):
     dependencies:
       '@types/interpret': 1.1.4
@@ -4642,6 +4671,22 @@ snapshots:
       yargs: 17.7.3
     transitivePeerDependencies:
       - supports-color
+
+  graphile-worker@0.16.6(supports-color@10.2.2)(typescript@6.0.3):
+    dependencies:
+      '@graphile/logger': 0.2.0
+      '@types/debug': 4.1.13
+      '@types/pg': 8.23.1
+      cosmiconfig: 8.3.6(typescript@6.0.3)
+      graphile-config: 0.0.1-beta.18(supports-color@10.2.2)
+      json5: 2.2.3
+      pg: 8.23.1
+      tslib: 2.9.1
+      yargs: 17.7.3
+    transitivePeerDependencies:
+      - pg-native
+      - supports-color
+      - typescript
 
   graphile-worker@0.16.6(supports-color@8.1.1)(typescript@6.0.3):
     dependencies:
@@ -4749,8 +4794,6 @@ snapshots:
   json-parse-even-better-errors@2.3.1: {}
 
   json-schema-traverse@0.4.1: {}
-
-  json-schema-traverse@1.0.0: {}
 
   json-schema@0.4.0: {}
 
@@ -5021,8 +5064,6 @@ snapshots:
   quickjs-wasi@3.10.0: {}
 
   require-directory@2.1.1: {}
-
-  require-from-string@2.0.2: {}
 
   resolve-from@4.0.0: {}
 
