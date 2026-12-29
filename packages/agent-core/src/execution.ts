@@ -1,0 +1,143 @@
+import { z } from "zod";
+import { modelReferenceSchema } from "./agent.js";
+import type { AgentDefinition } from "./agent.js";
+import type { JsonValue } from "./json.js";
+
+export const executionStatusSchema = z.enum([
+  "queued",
+  "running",
+  "completed",
+  "failed",
+  "cancelled",
+]);
+
+export const executionInputSchema = z.strictObject({
+  prompt: z.string().min(1),
+});
+
+export const tokenUsageSchema = z.object({
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  totalTokens: z.number(),
+});
+
+export const executionErrorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+
+export const executionOutputSchema = z.object({
+  text: z.string(),
+  /** Why the model stopped. "length" means the text was cut off. */
+  finishReason: z.string(),
+});
+
+const jsonSchema: z.ZodType<JsonValue> = z.json();
+
+const toolCallFields = {
+  step: z.int(),
+  toolCallId: z.string(),
+  toolName: z.string(),
+};
+
+/** What happened, before the event is given an id and a place in the execution's history. */
+export const executionEventDraftSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("execution.started"),
+    data: z.object({ model: modelReferenceSchema }),
+  }),
+  z.object({
+    type: z.literal("agent.step.started"),
+    data: z.object({ step: z.int() }),
+  }),
+  z.object({
+    type: z.literal("agent.output.delta"),
+    data: z.object({ step: z.int(), text: z.string() }),
+  }),
+  z.object({
+    type: z.literal("agent.step.completed"),
+    data: z.object({
+      step: z.int(),
+      text: z.string(),
+      finishReason: z.string(),
+      usage: tokenUsageSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal("tool.call.started"),
+    data: z.object({ ...toolCallFields, input: jsonSchema }),
+  }),
+  z.object({
+    type: z.literal("tool.call.completed"),
+    data: z.object({ ...toolCallFields, output: jsonSchema }),
+  }),
+  z.object({
+    type: z.literal("tool.call.failed"),
+    data: z.object({ ...toolCallFields, error: executionErrorSchema }),
+  }),
+  z.object({
+    type: z.literal("agent.completed"),
+    data: executionOutputSchema,
+  }),
+  z.object({
+    type: z.literal("agent.failed"),
+    data: z.object({ error: executionErrorSchema }),
+  }),
+  z.object({
+    type: z.literal("execution.cancelled"),
+    data: z.object({ reason: z.string() }),
+  }),
+]);
+
+export const executionEventSchema = z
+  .object({
+    id: z.uuid(),
+    executionId: z.uuid(),
+    /** Position in the execution's history: 1, 2, 3 and so on, without gaps. */
+    sequence: z.int().positive(),
+    timestamp: z.iso.datetime(),
+  })
+  .and(executionEventDraftSchema);
+
+export type ExecutionStatus = z.output<typeof executionStatusSchema>;
+export type ExecutionInput = z.output<typeof executionInputSchema>;
+export type ExecutionOutput = z.output<typeof executionOutputSchema>;
+export type ExecutionError = z.output<typeof executionErrorSchema>;
+export type TokenUsage = z.output<typeof tokenUsageSchema>;
+export type ExecutionEventDraft = z.output<typeof executionEventDraftSchema>;
+export type ExecutionEvent = z.output<typeof executionEventSchema>;
+export type ExecutionEventType = ExecutionEvent["type"];
+
+export interface ExecutionRecord {
+  id: string;
+  agentId: string;
+  /** Version of the agent definition this execution ran with. */
+  agentVersion: number;
+  /** The exact definition behind `agentVersion`. */
+  agent: AgentDefinition;
+  status: ExecutionStatus;
+  input: ExecutionInput;
+  output: ExecutionOutput | null;
+  error: ExecutionError | null;
+  metadata: Record<string, JsonValue>;
+  usage: TokenUsage;
+  /** Sequence of the last recorded event, or 0 when there are none. */
+  lastSequence: number;
+  createdAt: Date;
+  startedAt: Date | null;
+  completedAt: Date | null;
+}
+
+export interface ToolInvocationRecord {
+  executionId: string;
+  step: number;
+  toolCallId: string;
+  toolName: string;
+  /** "interrupted" means the execution ended before the tool returned. */
+  status: "running" | "completed" | "failed" | "interrupted";
+  input: JsonValue;
+  output: JsonValue;
+  error: ExecutionError | null;
+  startedAt: Date;
+  completedAt: Date | null;
+}

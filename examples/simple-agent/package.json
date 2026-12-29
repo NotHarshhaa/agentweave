@@ -1,0 +1,22 @@
+{
+  "name": "@agentweave/example-simple-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs an agent with two tools and stores its execution history",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "history": "node --env-file-if-exists=../../.env dist/history.js"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/agent-runtime": "workspace:*",
+    "@agentweave/database": "workspace:*",
+    "@agentweave/providers": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "zod": "catalog:"
+  }
+}
