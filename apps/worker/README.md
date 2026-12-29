@@ -1,0 +1,50 @@
+# Worker
+
+Runs durable agent executions. If it is killed, a restarted or second worker continues them from the
+last saved step.
+
+```bash
+pnpm db:migrate   # AgentWeave's tables
+pnpm worker       # builds, creates the queue's tables, and starts on port 3070
+```
+
+It reads `DATABASE_URL` and the providers' API keys from `.env`. Applications start runs with
+`DurableRuntime`, as the [main README](../../README.md#runs-that-survive-a-crash) shows.
+
+## Adding providers and tools
+
+Add them in [`registries.ts`](registries.ts) and restart. Agents themselves need no change here.
+
+A tool says what happens if the worker dies while it runs, when nobody can know whether it took
+effect:
+
+- `onInterrupted: "fail"`, the default: it is not run again. The model is told that the call may or
+  may not have taken effect.
+- `onInterrupted: "retry"`: it is run again. Use this for tools that only read, or that pass
+  `idempotencyKey` to a service that ignores repeats.
+
+## Operating it
+
+- **Keep its port private.** The workflow route runs whatever it is sent, without authentication. The
+  worker listens on `127.0.0.1` unless you set `HOST`.
+- **Start it with `start.mjs`.** This sets what recovery depends on, and refuses unsafe values.
+- **Recovery took 25 to 58 seconds** in the crash test. `WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS`,
+  30 by default here, must be the same for every worker.
+- **Stuck executions** are looked for every 60 seconds, or `AGENTWEAVE_RECONCILE_SECONDS`. One that was
+  never started is started. One that the queue has lost fails with the code `durable_run_lost`, and is
+  not run again, because that would repeat its tools.
+- **Before deploying a changed worker,** let its runs finish, or set
+  `WORKFLOW_POSTGRES_DEPLOYMENT_ID` to a build id, for the application too, and keep the old worker up
+  until its runs are done.
+- The queue keeps its own copy of prompts and results. `WORKFLOW_POSTGRES_DATA_RETENTION_DAYS`
+  deletes it after a number of days.
+
+## Crash test
+
+```bash
+pnpm worker:crash-test
+```
+
+Kills or freezes workers, cancels runs and loses them at chosen moments, and checks the outcome, the side effects and the stored
+history. It takes about two minutes. `DATABASE_URL` must point to a server where databases can be
+created: it creates and drops ones named `agentweave_crash_test_*`.

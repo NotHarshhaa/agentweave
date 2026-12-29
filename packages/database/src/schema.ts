@@ -11,6 +11,7 @@ import type {
 } from "@agentweave/agent-core";
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -63,6 +64,7 @@ export const executions = pgTable(
     output: jsonb().$type<ExecutionOutput>(),
     error: jsonb().$type<ExecutionError>(),
     metadata: jsonb().$type<Record<string, JsonValue>>().notNull(),
+    durable: boolean().notNull().default(false),
     usage: jsonb().$type<TokenUsage>().notNull(),
     lastSequence: integer().notNull().default(0),
     currentStep: jsonb().$type<ExecutionRecord["currentStep"]>(),

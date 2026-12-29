@@ -1,0 +1,1 @@
+ALTER TABLE "executions" ADD COLUMN "durable" boolean DEFAULT false NOT NULL;

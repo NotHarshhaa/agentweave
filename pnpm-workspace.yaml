@@ -2,7 +2,6 @@ packages:
   - "apps/*"
   - "packages/*"
   - "examples/*"
-  - "prototypes/*"
 
 catalog:
   "@ai-sdk/anthropic": ^4.0.129
@@ -14,6 +13,7 @@ catalog:
   # Matches the minimum supported Node.js major, so newer APIs fail type checks.
   "@types/node": ^22.0.0
   "@types/pg": ^8.0.0
+  "@workflow/world-postgres": ^5.9.0
   ai: ^7.1.22
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
@@ -25,6 +25,7 @@ catalog:
   typescript: ~6.0.3
   typescript-eslint: ^8.79.0
   vitest: ^5.1.2
+  workflow: ^5.13.2
   zod: ^4.6.7
 
 allowBuilds:
@@ -54,4 +55,3 @@ minimumReleaseAgeExclude:
   - ai@7.1.22
   - turbo@2.11.18
   - typescript-eslint@8.79.0
-  - "@ai-sdk/workflow@2.0.144"

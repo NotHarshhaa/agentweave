@@ -9,6 +9,7 @@ export const currentTimeTool = defineTool({
   inputSchema: z.object({
     timeZone: z.string().describe('IANA time zone name, such as "Asia/Kolkata"'),
   }),
+  onInterrupted: "retry",
   execute: ({ timeZone }) => ({
     timeZone,
     // Throws for unknown time zones. The model sees the error and can correct itself.

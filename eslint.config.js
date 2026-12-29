@@ -8,7 +8,16 @@ const aiSdkImports = {
 };
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/.turbo/**", "**/node_modules/**", "**/.output/**", "**/.swc/**"] },
+  {
+    ignores: [
+      "**/dist/**",
+      "**/.turbo/**",
+      "**/node_modules/**",
+      "**/.output*/**",
+      "**/.nitro*/**",
+      "**/.swc/**",
+    ],
+  },
   js.configs.recommended,
   {
     files: ["**/*.ts"],
@@ -30,9 +39,13 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["**/*.mjs"],
+    languageOptions: { globals: { console: "readonly", process: "readonly" } },
+  },
   // Package boundaries: the AI SDK stays behind the runtime and provider packages.
   {
-    files: ["packages/**/*.ts", "examples/**/*.ts"],
+    files: ["apps/**/*.ts", "packages/**/*.ts", "examples/**/*.ts"],
     ignores: ["packages/providers/**", "packages/agent-runtime/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [aiSdkImports] }],

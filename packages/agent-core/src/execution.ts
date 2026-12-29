@@ -124,6 +124,8 @@ export interface ExecutionRecord {
   output: ExecutionOutput | null;
   error: ExecutionError | null;
   metadata: Record<string, JsonValue>;
+  /** Whether a worker runs it, so that it can be resumed. Otherwise it ends with its process. */
+  durable: boolean;
   usage: TokenUsage;
   /** Sequence of the last recorded event, or 0 when there are none. */
   lastSequence: number;

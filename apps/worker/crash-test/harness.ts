@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +11,8 @@ export interface Harness {
   effects: string[];
   /** The idempotency key sent with each effect. */
   keys: string[];
+  /** When the caller gave up on the request that is never answered. */
+  droppedAt: number;
   close(): void;
 }
 
@@ -19,20 +22,24 @@ const items = ["one", "two", "three"];
 export const expectedText = "Recorded one, two and three.";
 
 /**
- * Plays the parts of the model provider and of the service behind the record tool. It outlives the
- * process under test, so it sees everything that process does, repeats included.
+ * Plays the parts of the model provider and of the service behind the record tools. It outlives the
+ * process under test, so it sees everything that process does, repeats included. Like a real model,
+ * it gives its tool calls new ids every time, even when asked the same thing again.
  *
- * `onMoment` is called with the caller's process id the first time `moment` is reached. That
- * request is never answered, so the process is killed while it waits.
+ * The first time `moment` is reached, `onMoment` is called with the caller's process id. That
+ * request is never answered, so the process is killed while it waits. With `freezeMs` the tool is
+ * told to freeze its process for that long instead.
  */
 export async function startHarness(
   moment: Moment | undefined,
   onMoment: (pid: number) => void,
+  freezeMs = 0,
 ): Promise<Harness> {
   let reached = false;
-  const isMoment = (candidate: string) => {
+  const isMoment = (candidate: string, response: ServerResponse) => {
     if (reached || candidate !== moment) return false;
     reached = true;
+    response.once("close", () => (harness.droppedAt = Date.now()));
     return true;
   };
 
@@ -47,13 +54,18 @@ export async function startHarness(
         harness.effects.push(item!);
         harness.keys.push(key!);
       }
-      if (isMoment(`${phase}:${item}`)) return onMoment(Number(pid));
-      response.end("ok");
+      const now = isMoment(`${phase}:${item}`, response);
+      if (now) onMoment(Number(pid));
+      if (now && !freezeMs) return;
+      response.end(JSON.stringify({ freezeMs: now ? freezeMs : 0 }));
       return;
     }
 
     harness.modelCalls++;
-    const { messages } = body as { messages: { role: string }[] };
+    const { messages, tools } = body as {
+      messages: { role: string }[];
+      tools: { function: { name: string } }[];
+    };
     const done = messages.filter(({ role }) => role === "tool").length;
     response.writeHead(200, { "content-type": "text/event-stream" });
     const send = (delta: object, finish_reason: string | null = null) =>
@@ -63,11 +75,13 @@ export async function startHarness(
 
     // Part of the answer is out when the process dies.
     send({ role: "assistant", content: "" });
-    if (isMoment(`model:${done + 1}`)) return onMoment(0);
+    if (isMoment(`model:${done + 1}`, response)) return onMoment(0);
     const item = items[done];
     if (item) {
-      const call = { name: "record", arguments: JSON.stringify({ item }) };
-      send({ tool_calls: [{ index: 0, id: `call_${item}`, type: "function", function: call }] });
+      const call = { name: tools[0]!.function.name, arguments: JSON.stringify({ item }) };
+      send({
+        tool_calls: [{ index: 0, id: `call_${randomUUID()}`, type: "function", function: call }],
+      });
       send({}, "tool_calls");
     } else {
       send({ content: expectedText });
@@ -89,6 +103,7 @@ export async function startHarness(
     modelCalls: 0,
     effects: [],
     keys: [],
+    droppedAt: 0,
     close: () => {
       server.closeAllConnections();
       server.close();

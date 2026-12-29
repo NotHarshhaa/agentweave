@@ -5,9 +5,10 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
+    "paths": { "worker-registries": ["./registries.ts"] },
     "declaration": false,
     "declarationMap": false,
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": ["workflows", "server", "scripts", "*.config.ts", "*.ts"]
+  "include": ["workflows", "server", "crash-test", "*.ts"]
 }

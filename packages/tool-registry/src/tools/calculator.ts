@@ -8,6 +8,7 @@ export const calculatorTool = defineTool({
   inputSchema: z.object({
     expression: z.string().min(1).max(500).describe('For example "(1299 * 12) / 365"'),
   }),
+  onInterrupted: "retry",
   execute: ({ expression }) => ({ result: evaluate(expression) }),
 });
 
