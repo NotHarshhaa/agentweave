@@ -1,4 +1,9 @@
-# AgentWeave
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" alt="AgentWeave" width="100%">
+  </picture>
+</h1>
 
 [![CI](https://github.com/NotHarshhaa/agentweave/actions/workflows/ci.yml/badge.svg)](https://github.com/NotHarshhaa/agentweave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
