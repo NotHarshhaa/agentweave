@@ -1,0 +1,52 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "examples/*"
+
+catalog:
+  "@ai-sdk/anthropic": ^4.0.129
+  "@ai-sdk/google": ^4.0.149
+  "@ai-sdk/openai": ^4.0.145
+  "@ai-sdk/openai-compatible": ^3.0.112
+  "@electric-sql/pglite": ^0.6.4
+  "@eslint/js": ^10.0.1
+  # Matches the minimum supported Node.js major, so newer APIs fail type checks.
+  "@types/node": ^22.0.0
+  "@types/pg": ^8.0.0
+  ai: ^7.1.22
+  drizzle-kit: ^0.31.11
+  drizzle-orm: ^0.45.4
+  eslint: ^10.17.0
+  pg: ^8.23.1
+  prettier: ^3.10.3
+  turbo: ^2.11.18
+  # typescript-eslint does not support TypeScript 7 yet.
+  typescript: ~6.0.3
+  typescript-eslint: ^8.79.0
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+allowBuilds:
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - "@ai-sdk/gateway@4.0.182"
+  - "@turbo/darwin-64@2.11.18"
+  - "@turbo/darwin-arm64@2.11.18"
+  - "@turbo/linux-64@2.11.18"
+  - "@turbo/linux-arm64@2.11.18"
+  - "@turbo/windows-64@2.11.18"
+  - "@turbo/windows-arm64@2.11.18"
+  - "@typescript-eslint/eslint-plugin@8.79.0"
+  - "@typescript-eslint/parser@8.79.0"
+  - "@typescript-eslint/project-service@8.79.0"
+  - "@typescript-eslint/scope-manager@8.79.0"
+  - "@typescript-eslint/tsconfig-utils@8.79.0"
+  - "@typescript-eslint/type-utils@8.79.0"
+  - "@typescript-eslint/types@8.79.0"
+  - "@typescript-eslint/typescript-estree@8.79.0"
+  - "@typescript-eslint/utils@8.79.0"
+  - "@typescript-eslint/visitor-keys@8.79.0"
+  - ai@7.1.22
+  - turbo@2.11.18
+  - typescript-eslint@8.79.0

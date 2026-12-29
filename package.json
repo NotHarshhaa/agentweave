@@ -1,0 +1,35 @@
+{
+  "name": "agentweave",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source AI Agent Engineering Platform built on the Vercel AI SDK",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "turbo run build typecheck test && pnpm lint && pnpm format:check",
+    "db:generate": "pnpm --filter @agentweave/database db:generate",
+    "db:migrate": "turbo run db:migrate --filter=@agentweave/database",
+    "example": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent start",
+    "example:history": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent history"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "prettier": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@agentweave/agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent runtime built on the Vercel AI SDK",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/providers": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "ai": "catalog:"
+  },
+  "devDependencies": {
+    "zod": "catalog:"
+  }
+}
