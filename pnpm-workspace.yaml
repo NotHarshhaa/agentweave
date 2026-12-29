@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "examples/*"
+  - "prototypes/*"
 
 catalog:
   "@ai-sdk/anthropic": ^4.0.129
@@ -28,6 +29,9 @@ catalog:
 
 allowBuilds:
   esbuild: true
+  # Both ship prebuilt binaries, so their install scripts are not needed.
+  "@swc/core": false
+  cbor-extract: false
 
 minimumReleaseAgeExclude:
   - "@ai-sdk/gateway@4.0.182"
@@ -50,3 +54,4 @@ minimumReleaseAgeExclude:
   - ai@7.1.22
   - turbo@2.11.18
   - typescript-eslint@8.79.0
+  - "@ai-sdk/workflow@2.0.144"
