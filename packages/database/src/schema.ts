@@ -37,6 +37,15 @@ export const agents = pgTable("agents", {
   createdAt: createdAt(),
 });
 
+/** Keys for the HTTP API. */
+export const apiKeys = pgTable("api_keys", {
+  id: uuid().primaryKey(),
+  name: text().notNull(),
+  keyHash: text().notNull().unique("api_keys_key_hash_key"),
+  createdAt: createdAt(),
+  revokedAt: timestamp({ withTimezone: true }),
+});
+
 /** Rows are never updated: a changed definition becomes a new version. */
 export const agentVersions = pgTable(
   "agent_versions",

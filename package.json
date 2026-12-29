@@ -21,6 +21,8 @@
     "db:migrate": "turbo run db:migrate --filter=@agentweave/database",
     "example": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent start",
     "example:history": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent history",
+    "api": "turbo run build --filter=@agentweave/api --output-logs=errors-only && pnpm --filter @agentweave/api start",
+    "api-key": "turbo run build --filter=@agentweave/database --output-logs=errors-only && pnpm --filter @agentweave/database --silent api-key",
     "worker": "turbo run build --filter=@agentweave/worker --output-logs=errors-only && pnpm --filter @agentweave/worker migrate && pnpm --filter @agentweave/worker start",
     "worker:crash-test": "turbo run build --filter=@agentweave/worker^... --output-logs=errors-only && pnpm --filter @agentweave/worker crash-test"
   },

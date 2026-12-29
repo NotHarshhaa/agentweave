@@ -9,6 +9,7 @@ catalog:
   "@ai-sdk/openai": ^4.0.145
   "@ai-sdk/openai-compatible": ^3.0.112
   "@electric-sql/pglite": ^0.6.4
+  "@hono/node-server": ^2.2.0
   "@eslint/js": ^10.0.1
   # Matches the minimum supported Node.js major, so newer APIs fail type checks.
   "@types/node": ^22.0.0
@@ -18,6 +19,7 @@ catalog:
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   eslint: ^10.17.0
+  hono: ^5.0.6
   pg: ^8.23.1
   prettier: ^3.10.3
   turbo: ^2.11.18

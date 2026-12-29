@@ -1,7 +1,7 @@
 import { DurableSteps, startReconciler } from "@agentweave/agent-runtime";
 import { workflowQueue } from "@agentweave/agent-runtime/workflow";
 import { connectDatabase, PostgresExecutionStore } from "@agentweave/database";
-import { providers, tools } from "worker-registries";
+import { providers, tools } from "@agentweave/registries";
 import { definePlugin } from "nitro";
 import { getWorld } from "workflow/runtime";
 import { setDurableSteps } from "../../durable-steps";

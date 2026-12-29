@@ -17,6 +17,7 @@
     "@agentweave/agent-runtime": "workspace:*",
     "@agentweave/database": "workspace:*",
     "@agentweave/providers": "workspace:*",
+    "@agentweave/registries": "workspace:*",
     "@agentweave/tool-registry": "workspace:*",
     "@workflow/world-postgres": "catalog:",
     "nitro": "3.0.26122300",

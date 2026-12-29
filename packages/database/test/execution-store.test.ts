@@ -1,33 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { defineAgent } from "@agentweave/agent-core";
 import { executionStoreContract } from "@agentweave/agent-core/testing";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connectDatabase, migrationsFolder, PostgresExecutionStore } from "../src/index.js";
-import type { Database } from "../src/index.js";
-
-/** PGlite is PostgreSQL compiled to WebAssembly, so these tests need no database server. */
-async function openPglite() {
-  const client = new PGlite();
-  const db = drizzle(client, { casing: "snake_case" });
-  return {
-    db: db as Database,
-    migrate: () => migrate(db, { migrationsFolder }),
-    close: () => client.close(),
-  };
-}
-
-const serverUrl = process.env.TEST_DATABASE_URL;
-const targets = [
-  { name: "PGlite", open: openPglite, skip: false },
-  {
-    name: "PostgreSQL server (TEST_DATABASE_URL)",
-    open: async () => connectDatabase(serverUrl!),
-    skip: !serverUrl,
-  },
-];
+import { PostgresExecutionStore } from "../src/index.js";
+import { targets } from "./databases.js";
 
 describe.each(targets)("PostgresExecutionStore on $name", ({ open, skip }) => {
   describe.skipIf(skip)("", () => {

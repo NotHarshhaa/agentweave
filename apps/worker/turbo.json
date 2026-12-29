@@ -3,14 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": [
-        "registries.ts",
-        "nitro.config.ts",
-        "server/**",
-        "workflows/**",
-        "package.json",
-        "tsconfig.json"
-      ],
+      "inputs": ["nitro.config.ts", "server/**", "workflows/**", "package.json", "tsconfig.json"],
       "outputs": [".output/**"]
     }
   }
