@@ -55,6 +55,7 @@ export class DurableRuntime implements AgentRuntime {
       agent,
       input,
       metadata: request.metadata ?? {},
+      durable: true,
     });
     try {
       await this.#startRun(id);
@@ -94,8 +95,9 @@ export class DurableRuntime implements AgentRuntime {
   }
 
   /**
-   * Cancels an execution that any process started. Returns once that is recorded: the worker
-   * notices at its next write, so a model or tool call may still finish, but nothing follows it.
+   * Cancels an execution that any process started. Returns once that is recorded. The worker
+   * notices within about a second and aborts the model call or the tool's `abortSignal`. A tool that
+   * ignores its signal may still take effect, but nothing follows it.
    */
   async cancel(executionId: string, reason = "Cancelled"): Promise<void> {
     await this.#store.finishExecution(executionId, {

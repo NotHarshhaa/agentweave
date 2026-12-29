@@ -12,7 +12,7 @@ import { ExecutionNotFoundError } from "./errors.js";
 import type { ExecutionEvent, ExecutionRecord, ToolInvocationRecord } from "./execution.js";
 import { applyExecutionEvent, isTerminalStatus } from "./lifecycle.js";
 import { DEFAULT_EXECUTION_LIMIT } from "./store.js";
-import type { ExecutionFilter, ExecutionStore, NewExecution } from "./store.js";
+import type { ExecutionFilter, ExecutionStore, NewExecution, StalledExecution } from "./store.js";
 
 interface Entry {
   record: ExecutionRecord;
@@ -31,7 +31,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
     if (this.#entries.has(execution.id)) {
       throw new Error(`Execution "${execution.id}" already exists.`);
     }
-    const { id, agent, input, metadata } = structuredClone(execution);
+    const { id, agent, input, metadata, durable = false } = structuredClone(execution);
     const versions = this.#versions.get(agent.id) ?? [];
     if (!isDeepStrictEqual(versions.at(-1), agent)) versions.push(agent);
     this.#versions.set(agent.id, versions);
@@ -46,6 +46,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
       output: null,
       error: null,
       metadata,
+      durable,
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       lastSequence: 0,
       currentStep: null,
@@ -116,6 +117,18 @@ export class InMemoryExecutionStore implements ExecutionStore {
       .reverse()
       .slice(0, filter.limit ?? DEFAULT_EXECUTION_LIMIT);
     return structuredClone(records);
+  }
+
+  async listStalledExecutions(since: Date): Promise<StalledExecution[]> {
+    return [...this.#entries.values()]
+      .filter(({ record }) => record.durable && !isTerminalStatus(record.status))
+      .map(({ record: { id, status, createdAt }, events }) => {
+        const last = events.at(-1);
+        return { id, status, lastNews: last ? new Date(last.timestamp) : createdAt };
+      })
+      .filter(({ lastNews }) => lastNews < since)
+      .sort((a, b) => a.lastNews.getTime() - b.lastNews.getTime())
+      .map(({ id, status }) => ({ id, status }));
   }
 
   async listEvents(

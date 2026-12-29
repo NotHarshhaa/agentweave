@@ -21,6 +21,8 @@ export interface NewExecution {
   agent: AgentDefinition;
   input: ExecutionInput;
   metadata: Record<string, JsonValue>;
+  /** Defaults to false. */
+  durable?: boolean;
 }
 
 export interface ExecutionFilter {
@@ -28,6 +30,11 @@ export interface ExecutionFilter {
   status?: ExecutionStatus;
   /** Defaults to 50. */
   limit?: number;
+}
+
+export interface StalledExecution {
+  id: string;
+  status: ExecutionStatus;
 }
 
 /** Persists agent versions, executions and their event history. */
@@ -73,6 +80,12 @@ export interface ExecutionStore {
 
   /** Newest first. */
   listExecutions(filter?: ExecutionFilter): Promise<ExecutionRecord[]>;
+
+  /**
+   * Durable executions that have not ended and have recorded nothing since the given time, longest
+   * silent first. That can be normal, for example during a slow tool call.
+   */
+  listStalledExecutions(since: Date): Promise<StalledExecution[]>;
 
   /** In sequence order. Pass `afterSequence` to continue from the last event already seen. */
   listEvents(executionId: string, options?: { afterSequence?: number }): Promise<ExecutionEvent[]>;

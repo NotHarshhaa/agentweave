@@ -28,8 +28,11 @@ effect:
 - **Keep its port private.** The workflow route runs whatever it is sent, without authentication. The
   worker listens on `127.0.0.1` unless you set `HOST`.
 - **Start it with `start.mjs`.** This sets what recovery depends on, and refuses unsafe values.
-- **Recovery took 35 to 58 seconds** in the crash test. `WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS`,
+- **Recovery took 25 to 58 seconds** in the crash test. `WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS`,
   30 by default here, must be the same for every worker.
+- **Stuck executions** are looked for every 60 seconds, or `AGENTWEAVE_RECONCILE_SECONDS`. One that was
+  never started is started. One that the queue has lost fails with the code `durable_run_lost`, and is
+  not run again, because that would repeat its tools.
 - **Before deploying a changed worker,** let its runs finish, or set
   `WORKFLOW_POSTGRES_DEPLOYMENT_ID` to a build id, for the application too, and keep the old worker up
   until its runs are done.
@@ -42,6 +45,6 @@ effect:
 pnpm worker:crash-test
 ```
 
-Kills or freezes workers at chosen moments, and checks the outcome, the side effects and the stored
-history. It takes about 90 seconds. `DATABASE_URL` must point to a server where databases can be
+Kills or freezes workers, cancels runs and loses them at chosen moments, and checks the outcome, the side effects and the stored
+history. It takes about two minutes. `DATABASE_URL` must point to a server where databases can be
 created: it creates and drops ones named `agentweave_crash_test_*`.

@@ -566,6 +566,38 @@ export const executionStoreContract: StoreContractCase[] = [
     },
   },
   {
+    name: "lists durable executions that have been silent for a while",
+    async run(store) {
+      const create = async (durable: boolean) => {
+        const execution = { agent: testAgent(), input: { prompt: "Hello" }, metadata: {}, durable };
+        return (await store.createExecution({ id: randomUUID(), ...execution })).id;
+      };
+      const [queued, running, ended] = [await create(true), await create(true), await create(true)];
+      const direct = await create(false);
+      await start(store, running, modelWork(1));
+      await start(store, ended, modelWork(1));
+      await store.finishExecution(ended, completed);
+      const listed = async (since: number) => {
+        const stalled = await store.listStalledExecutions(new Date(since));
+        return stalled.filter(({ id }) => [queued, running, ended, direct].includes(id));
+      };
+
+      assert.equal((await store.getExecution(queued))?.durable, true);
+      assert.equal((await store.getExecution(direct))?.durable, false);
+      assert.deepEqual(await listed(Date.now() - 60_000), []);
+      assert.deepEqual(await listed(Date.now() + 60_000), [
+        { id: queued, status: "queued" },
+        { id: running, status: "running" },
+      ]);
+
+      // Only the latest event counts, however old the execution is.
+      const attempt = await start(store, queued, modelWork(1));
+      const timestamp = new Date(Date.now() + 120_000).toISOString();
+      await store.appendToAttempt(attempt, [{ ...stepCompleted(1, "4"), timestamp }]);
+      assert.deepEqual(await listed(Date.now() + 60_000), [{ id: running, status: "running" }]);
+    },
+  },
+  {
     name: "refuses attempts at unknown executions",
     async run(store) {
       const id = randomUUID();

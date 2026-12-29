@@ -17,7 +17,8 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { runDurableLoop } from "../src/durable/loop.js";
-import { DurableRuntime, DurableSteps, followExecution } from "../src/index.js";
+import { DurableRuntime, DurableSteps, followExecution, reconcile } from "../src/index.js";
+import type { RunQueue } from "../src/index.js";
 import { mockModel, providersFor, text, toolCall } from "./mock-model.js";
 
 const agent: AgentDefinitionInput = {
@@ -63,7 +64,12 @@ async function interrupted(tool: ReturnType<typeof testTool>, times = 1) {
   const call = { toolCallId: "call-1", toolName: "effect", input: {} };
   const work: ToolWork = { type: "tool", step: 1, ...call };
   for (let i = 0; i < times; i++) await context.store.startAttempt(id, work);
-  return { ...context, id, work, call: () => context.steps.callTool(id, 1, call, 1000) };
+  return {
+    ...context,
+    id,
+    work,
+    call: (limitMs = 1000) => context.steps.callTool(id, 1, call, limitMs),
+  };
 }
 
 async function collect(events: AsyncIterable<ExecutionEvent>) {
@@ -335,5 +341,120 @@ describe("DurableRuntime", () => {
     const all = await store.listEvents(id);
     const rest = await collect(followExecution(store, id, { afterSequence: 2 }));
     expect(rest).toEqual(all.slice(2));
+  });
+});
+
+describe("stopping cancelled work", () => {
+  it.each(["model", "tool"])("aborts a %s call within about a second", async (kind) => {
+    let signal: AbortSignal | undefined;
+    const tool = testTool((_, { abortSignal }) => {
+      signal = abortSignal;
+      return new Promise(() => {});
+    });
+    const hanging = new MockLanguageModelV4({
+      doStream: async ({ abortSignal }) => {
+        signal = abortSignal;
+        return { stream: new ReadableStream({ start() {} }) };
+      },
+    });
+    const model = kind === "model" ? hanging : mockModel(toolCall("effect", {}));
+    const { runtime, steps, store } = setup(model, new ToolRegistry().register(tool));
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent({ ...agent, tools: ["effect"] }),
+      input,
+      metadata: {},
+    });
+    const run = runDurableLoop(id, steps);
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    expect(signal?.aborted).toBe(false);
+
+    await runtime.cancel(id);
+    const cancelledAt = Date.now();
+    await run;
+    expect(Date.now() - cancelledAt).toBeLessThan(1500);
+    expect(signal?.aborted).toBe(true);
+    expect((await store.listEvents(id)).at(-1)?.type).toBe("execution.cancelled");
+  });
+
+  it("keeps working when a check cannot reach the store", async () => {
+    let release = () => {};
+    const execute = vi.fn(() => new Promise<string>((resolve) => (release = () => resolve("ok"))));
+    const { call, store } = await interrupted(testTool(execute, true));
+    const result = call(10_000);
+    await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+    const read = vi.spyOn(store, "getExecution").mockRejectedValue(new Error("Down"));
+    // Two checks: the first failure must not end the checking either.
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    release();
+    expect(await result).toMatchObject({ status: "done", output: "ok" });
+  });
+});
+
+describe("reconcile", () => {
+  type State = Awaited<ReturnType<RunQueue["getRunState"]>>;
+
+  async function reconciled(state: State, { running = false, durable = true } = {}) {
+    const store = new InMemoryExecutionStore();
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(agent),
+      input,
+      metadata: {},
+      durable,
+    });
+    if (running) await store.startAttempt(id, { type: "model", step: 1 });
+    const queue = { startRun: vi.fn(async () => {}), getRunState: vi.fn(async () => state) };
+    const onError = vi.fn();
+    const options = { store, queue, intervalMs: -1000, onError };
+    await reconcile(options);
+    return { ...options, id, execution: await store.getExecution(id) };
+  }
+
+  it.each(["active", "missing"] as const)("starts a queued run again (%s)", async (state) => {
+    const { queue, id, execution } = await reconciled(state);
+    expect(queue.startRun).toHaveBeenCalledExactlyOnceWith(id);
+    expect(execution?.status).toBe("queued");
+  });
+
+  it("leaves a run alone that is slow but active", async () => {
+    const { queue, execution } = await reconciled("active", { running: true });
+    expect(queue.startRun).not.toHaveBeenCalled();
+    expect(execution?.status).toBe("running");
+  });
+
+  it.each([
+    ["ended", true],
+    ["missing", true],
+    ["ended", false],
+  ] as const)("fails an execution whose run is lost (%s, running: %s)", async (state, running) => {
+    const { execution } = await reconciled(state, { running });
+    expect(execution).toMatchObject({ status: "failed", error: { code: "durable_run_lost" } });
+  });
+
+  it("ignores executions that run in a process, and those with recent news", async () => {
+    const direct = await reconciled("missing", { running: true, durable: false });
+    expect(direct.execution?.status).toBe("running");
+
+    const { store, queue, onError } = await reconciled("active", { running: true });
+    queue.getRunState.mockClear();
+    await reconcile({ store, queue, onError });
+    expect(queue.getRunState).not.toHaveBeenCalled();
+  });
+
+  it("goes on with the others when one cannot be handled", async () => {
+    const { store, queue, onError, intervalMs, id } = await reconciled("active");
+    const second = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(agent),
+      input,
+      metadata: {},
+      durable: true,
+    });
+    queue.startRun.mockClear();
+    queue.startRun.mockRejectedValueOnce(new Error("Down"));
+    await reconcile({ store, queue, onError, intervalMs });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(queue.startRun.mock.calls).toEqual([[id], [second.id]]);
   });
 });

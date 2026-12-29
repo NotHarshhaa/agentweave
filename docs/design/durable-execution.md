@@ -1,7 +1,7 @@
 # Durable runs and the execution history
 
-Status: stages 1 and 2 are built. Durable runs work and survive a crash. Stage 3, which covers
-stopping work that is cancelled and the reconciler, is not built.
+Status: all three stages are built. Durable runs survive a crash, stop when they are cancelled, and are
+started again or closed if the queue loses track of them.
 
 A prototype, since replaced by [the worker](../../apps/worker), showed that a run on the Workflow SDK
 survives a crash. It did not write to AgentWeave's own history. This document describes how durable
@@ -191,16 +191,20 @@ Creating the execution and starting the run cannot share a transaction. Two thin
 
 - `start` is called with the token `execution:<id>`. The SDK allows one run per token, so starting
   twice is harmless. The token is kept for a day after the run ends.
-- A **reconciler** in the worker runs every minute:
+- A **reconciler** in every worker runs each minute (`AGENTWEAVE_RECONCILE_SECONDS`):
 
 | It finds a durable execution that is                     | It                                              |
 | -------------------------------------------------------- | ----------------------------------------------- |
 | `queued` for over a minute                               | calls `start` again with the same token         |
+| `queued`, but its SDK run has already ended              | records `agent.failed`, code `durable_run_lost` |
 | `running` without news, and its SDK run has ended or is gone | records `agent.failed`, code `durable_run_lost` |
 | `running` without news, but its SDK run is active        | leaves it alone                                 |
 
 The last rule matters because recovery alone can take over a minute. The reconciler only looks at
-durable executions, so it needs a column that tells them apart from `ToolLoopRuntime`'s.
+durable executions. The column `executions.durable` tells them apart from `ToolLoopRuntime`'s.
+
+A lost run is closed and not started again: its saved steps are gone, so it would begin from the start
+and repeat its tools.
 
 ## Following a run
 
@@ -229,8 +233,8 @@ own events and table in any case.
 
 | Package         | Change                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------ |
-| `agent-core`    | `attempt` on two events, three store methods, more store contract tests                    |
-| `database`      | Migration: `executions.current_step`, `tool_invocations.attempts`. In stage 3, `executions.durable` |
+| `agent-core`    | `attempt` on two events, four store methods, more store contract tests                    |
+| `database`      | Migration: `executions.current_step`, `tool_invocations.attempts`. `executions.durable` |
 | `tool-registry` | `onInterrupted` and `idempotencyKey`                                                       |
 | `agent-runtime` | `DurableRuntime`, and an event mapping shared with `ToolLoopRuntime`                       |
 | `apps/worker`   | New: the workflow, its steps and the reconciler, built with Nitro                          |
@@ -287,8 +291,19 @@ Each stage can be merged on its own. The prototype was deleted at the end of sta
 - **The application does not need the providers' API keys.** It only checks that the provider is known.
 - **`DurableRuntime.start`** starts a run without following it, which `stream` cannot do.
 
+### What stage 3 changed in this design
+
+- **Every step checks its execution once a second,** also while a model streams, because a silent model
+  writes nothing that could be refused.
+- **A run that ended without recording an outcome is closed even if its execution is still `queued`.**
+  Starting it again would do nothing, because its token is kept for a day.
+
 ### Proved by the crash test
 
+- Cancelled model and tool calls are aborted in 1.1 to 1.6 seconds, and nothing follows them.
+- A run that is cancelled while its worker is dead does not continue when a worker returns.
+- An execution whose application died before starting it is run once, by the reconciler.
+- An execution whose run has disappeared from the queue is recorded as failed.
 - A worker that freezes for 60 seconds, is replaced, and then wakes up does no harm.
 - An application that is not built with Nitro can start the workflow by its id.
 - `start` with a token works together with the save-first settings, and starting twice is harmless.

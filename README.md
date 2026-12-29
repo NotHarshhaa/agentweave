@@ -107,6 +107,7 @@ const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns 
 
 - The worker must have the same providers and tools: add yours in its [`registries.ts`](apps/worker/registries.ts).
 - A tool that was interrupted is not run again unless it sets `onInterrupted: "retry"`, because it may already have taken effect.
+- `runtime.cancel(id)` works from any process. Within about a second the model call is aborted, and so is a running tool's `abortSignal`, so pass that on to whatever the tool waits for.
 - `followExecution(store, id, { afterSequence })` streams a run's events from any process.
 
 ### Model providers

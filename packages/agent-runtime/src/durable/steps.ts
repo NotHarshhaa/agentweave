@@ -27,6 +27,7 @@ import {
   toTokenUsage,
 } from "../adapters/ai-sdk-mapping.js";
 import { EventWriter } from "../execution/event-writer.js";
+import { watchExecution } from "./watch.js";
 import { timeoutError } from "./loop.js";
 import type {
   DurableLoopSteps,
@@ -153,7 +154,8 @@ export class DurableSteps implements DurableLoopSteps {
       }
       if (attempt.number > MAX_ATTEMPTS) return tooManyInterruptions(`tool "${tool.name}"`);
 
-      const abortSignal = AbortSignal.timeout(remainingMs);
+      const watch = watchExecution(this.#store, executionId, remainingMs);
+      const { signal: abortSignal } = watch;
       let output: JsonValue;
       try {
         const { toolCallId } = call;
@@ -163,9 +165,12 @@ export class DurableSteps implements DurableLoopSteps {
         const result = Promise.resolve().then(() => tool.execute(input, context));
         output = toJsonValue(await Promise.race([result, rejectOnAbort(abortSignal)]));
       } catch (error) {
-        // The tool may ignore the signal. The time limit ends the run either way.
-        if (abortSignal.aborted) return timedOut(agent);
+        // The tool may ignore the signal. The run goes on without it either way.
+        if (watch.stopped === "ended") return { status: "ended" };
+        if (watch.stopped === "timeout") return timedOut(agent);
         return fail("tool_error", errorMessage(error));
+      } finally {
+        watch.close();
       }
       return finish({ output });
     });
@@ -183,11 +188,10 @@ export class DurableSteps implements DurableLoopSteps {
   ): Promise<ModelStepResult> {
     const { step } = attempt.work;
     const started = performance.now();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), remainingMs);
+    const watch = watchExecution(this.#store, attempt.executionId, remainingMs);
     const writer = new EventWriter<Draft>(
       async (events) => void (await this.#store.appendToAttempt(attempt, events)),
-      () => controller.abort(),
+      () => watch.abort(),
     );
 
     const toolCalls: DurableToolCall[] = [];
@@ -202,7 +206,7 @@ export class DurableSteps implements DurableLoopSteps {
         messages,
         tools: await describeTools(this.#tools.resolve(agent.tools)),
         ...modelSettings(agent),
-        abortSignal: controller.signal,
+        abortSignal: watch.signal,
         // The AI SDK logs errors to the console by default. Here they become the run's outcome.
         onError: () => {},
       });
@@ -232,12 +236,13 @@ export class DurableSteps implements DurableLoopSteps {
     } catch (cause) {
       error ??= toExecutionError(cause);
     } finally {
-      clearTimeout(timer);
+      watch.close();
     }
 
     await writer.settle();
     if (writer.failure) throw writer.failure.cause;
-    if (controller.signal.aborted && finishReason === undefined) return timedOut(agent);
+    if (watch.stopped === "ended") return { status: "ended" };
+    if (watch.stopped === "timeout" && finishReason === undefined) return timedOut(agent);
     if (error) return { status: "failed", error };
     if (finishReason === undefined) return modelError("The model stream ended early.");
     if (finishReason === "error") return modelError("The model stopped because of an error.");
@@ -305,7 +310,6 @@ function tooManyInterruptions(what: string): StepFailed {
   };
 }
 
-/** In whole milliseconds, which is all that `AbortSignal.timeout` accepts. */
 function elapsedMs(since: number): number {
   return Math.round(performance.now() - since);
 }

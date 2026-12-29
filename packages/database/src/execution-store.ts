@@ -20,10 +20,11 @@ import type {
   ExecutionRecord,
   ExecutionStore,
   NewExecution,
+  StalledExecution,
   TerminalEventDraft,
   ToolInvocationRecord,
 } from "@agentweave/agent-core";
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { agents, agentVersions, executionEvents, executions, toolInvocations } from "./schema.js";
 
@@ -37,7 +38,13 @@ export class PostgresExecutionStore implements ExecutionStore {
     this.#db = db;
   }
 
-  async createExecution({ id, agent, input, metadata }: NewExecution): Promise<ExecutionRecord> {
+  async createExecution({
+    id,
+    agent,
+    input,
+    metadata,
+    durable = false,
+  }: NewExecution): Promise<ExecutionRecord> {
     return this.#db.transaction(async (tx) => {
       const version = await saveAgentVersion(tx, agent);
       const [execution] = await tx
@@ -48,6 +55,7 @@ export class PostgresExecutionStore implements ExecutionStore {
           status: "queued",
           input: storable(input),
           metadata: storable(metadata),
+          durable,
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
         })
         .returning();
@@ -134,6 +142,28 @@ export class PostgresExecutionStore implements ExecutionStore {
       .orderBy(desc(executions.createdAt))
       .limit(limit);
     return rows.map(toExecutionRecord);
+  }
+
+  async listStalledExecutions(since: Date): Promise<StalledExecution[]> {
+    const lastNews = sql`coalesce(${executionEvents.timestamp}, ${executions.createdAt})`;
+    return this.#db
+      .select({ id: executions.id, status: executions.status })
+      .from(executions)
+      .leftJoin(
+        executionEvents,
+        and(
+          eq(executionEvents.executionId, executions.id),
+          eq(executionEvents.sequence, executions.lastSequence),
+        ),
+      )
+      .where(
+        and(
+          eq(executions.durable, true),
+          inArray(executions.status, ["queued", "running"]),
+          lt(lastNews, sql`${since.toISOString()}::timestamptz`),
+        ),
+      )
+      .orderBy(asc(lastNews));
   }
 
   async listEvents(

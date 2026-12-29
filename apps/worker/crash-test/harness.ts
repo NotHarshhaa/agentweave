@@ -11,6 +11,8 @@ export interface Harness {
   effects: string[];
   /** The idempotency key sent with each effect. */
   keys: string[];
+  /** When the caller gave up on the request that is never answered. */
+  droppedAt: number;
   close(): void;
 }
 
@@ -34,9 +36,10 @@ export async function startHarness(
   freezeMs = 0,
 ): Promise<Harness> {
   let reached = false;
-  const isMoment = (candidate: string) => {
+  const isMoment = (candidate: string, response: ServerResponse) => {
     if (reached || candidate !== moment) return false;
     reached = true;
+    response.once("close", () => (harness.droppedAt = Date.now()));
     return true;
   };
 
@@ -51,7 +54,7 @@ export async function startHarness(
         harness.effects.push(item!);
         harness.keys.push(key!);
       }
-      const now = isMoment(`${phase}:${item}`);
+      const now = isMoment(`${phase}:${item}`, response);
       if (now) onMoment(Number(pid));
       if (now && !freezeMs) return;
       response.end(JSON.stringify({ freezeMs: now ? freezeMs : 0 }));
@@ -72,7 +75,7 @@ export async function startHarness(
 
     // Part of the answer is out when the process dies.
     send({ role: "assistant", content: "" });
-    if (isMoment(`model:${done + 1}`)) return onMoment(0);
+    if (isMoment(`model:${done + 1}`, response)) return onMoment(0);
     const item = items[done];
     if (item) {
       const call = { name: tools[0]!.function.name, arguments: JSON.stringify({ item }) };
@@ -100,6 +103,7 @@ export async function startHarness(
     modelCalls: 0,
     effects: [],
     keys: [],
+    droppedAt: 0,
     close: () => {
       server.closeAllConnections();
       server.close();

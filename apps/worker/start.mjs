@@ -13,6 +13,8 @@ const defaults = {
   PORT: "3070",
   // Another worker takes over about this long after a crash. The SDK's own default is 5 minutes.
   WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS: "30",
+  // How often to look for executions that the queue has lost track of.
+  AGENTWEAVE_RECONCILE_SECONDS: "60",
 };
 
 function refuse(message) {
@@ -27,6 +29,10 @@ for (const [name, value] of Object.entries(required)) {
   process.env[name] = value;
 }
 for (const [name, value] of Object.entries(defaults)) process.env[name] ||= value;
+
+if (!(Number(process.env.AGENTWEAVE_RECONCILE_SECONDS) >= 1)) {
+  refuse("AGENTWEAVE_RECONCILE_SECONDS must be a number of at least 1.");
+}
 
 const { DATABASE_URL, WORKFLOW_POSTGRES_URL } = process.env;
 if (!DATABASE_URL) refuse("Set DATABASE_URL.");

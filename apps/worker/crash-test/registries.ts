@@ -9,16 +9,25 @@ import { z } from "zod";
  */
 const inputSchema = z.object({ item: z.string() });
 
-async function record({ item }: { item: string }, { idempotencyKey: key }: ToolContext) {
-  await report("before", item, key);
-  await report("effect", item, key);
+async function record(
+  { item }: { item: string },
+  { idempotencyKey: key, abortSignal }: ToolContext,
+) {
+  await report("before", item, key, abortSignal);
+  await report("effect", item, key, abortSignal);
   return { recorded: item };
 }
 
-async function report(phase: string, item: string, key: string): Promise<void> {
+async function report(
+  phase: string,
+  item: string,
+  key: string,
+  signal: AbortSignal | undefined,
+): Promise<void> {
   const response = await fetch(`${process.env.HARNESS_URL}/tool`, {
     method: "POST",
     body: JSON.stringify({ phase, item, key, pid: String(process.pid) }),
+    signal: signal ?? null,
   });
   if (!response.ok) throw new Error(`The test script answered ${response.status}.`);
   // Freezes the whole process, timers included, as a suspended machine would.
