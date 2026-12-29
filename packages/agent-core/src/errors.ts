@@ -21,3 +21,19 @@ export class InvalidExecutionTransitionError extends AgentWeaveError {
     super("invalid_execution_transition", message);
   }
 }
+
+export class ExecutionEndedError extends AgentWeaveError {
+  constructor(executionId: string, status: string) {
+    super("execution_ended", `Execution "${executionId}" is already ${status}.`);
+  }
+}
+
+/** Another process has taken over this work, so whoever sees this must stop. */
+export class AttemptSupersededError extends AgentWeaveError {
+  constructor(executionId: string, step: number) {
+    super(
+      "attempt_superseded",
+      `This attempt at step ${step} of execution "${executionId}" has been replaced or is finished.`,
+    );
+  }
+}

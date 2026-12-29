@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced. This prepares for runs that survive a crash. No runtime uses it yet.
+- Custom `ExecutionStore` implementations need three new methods: `startAttempt`, `appendToAttempt` and `finishExecution`.
+- PostgreSQL databases need `pnpm db:migrate`, which adds two columns.
+
 ## 0.1.0 — Foundation (2026-12-29)
 
 The first version: run an agent with tools from TypeScript, and keep a record of what it did.

@@ -1,6 +1,6 @@
 # Durable runs and the execution history
 
-Status: proposed. Nothing here is built yet.
+Status: stage 1, the store, is built. The rest is not: durable runs do not work yet.
 
 The [prototype](../../prototypes/durable-execution/README.md) showed that a run on the Workflow SDK
 survives a crash. It did not write to AgentWeave's own history. This document describes how durable
@@ -72,10 +72,10 @@ interface ExecutionStore {
   // Existing methods are unchanged.
 
   /** Records that work begins, and says what happened to it before. */
-  startAttempt(executionId: string, work: ModelWork | ToolWork): Promise<Attempt>;
+  startAttempt(executionId: string, work: ModelWork | ToolWork): Promise<AttemptStart>;
 
   /** Appends events. Rejects if a newer attempt exists or the execution has ended. */
-  appendToAttempt(attempt: Attempt, events: TimedEventDraft[]): Promise<ExecutionEvent[]>;
+  appendToAttempt(attempt: Attempt, events: AttemptEventDraft[]): Promise<ExecutionEvent[]>;
 
   /** Records the terminal event. If the execution has already ended, returns it unchanged. */
   finishExecution(executionId: string, outcome: TerminalEvent): Promise<ExecutionRecord>;
@@ -86,7 +86,11 @@ All three take the lock on the execution's row that `appendEvents` takes today, 
 `sequence` under that lock. Callers no longer need to know the last sequence, which a restarted
 process cannot.
 
-`startAttempt` also records `execution.started` if the execution is still queued.
+`startAttempt` also records `execution.started` if the execution is still queued. For a tool call that
+already has a result, it records nothing and returns that result.
+
+If a call to `appendToAttempt` fails without an answer, the events may or may not be stored. The step
+must start a new attempt instead of repeating the call.
 
 ### What readers see
 
@@ -225,7 +229,7 @@ own events and table in any case.
 | Package         | Change                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------ |
 | `agent-core`    | `attempt` on two events, three store methods, more store contract tests                    |
-| `database`      | Migration: `executions.durable`, its current step and attempt, `tool_invocations.attempts` |
+| `database`      | Migration: `executions.current_step`, `tool_invocations.attempts`. In stage 3, `executions.durable` |
 | `tool-registry` | `onInterrupted` and `idempotencyKey`                                                       |
 | `agent-runtime` | `DurableRuntime`, and an event mapping shared with `ToolLoopRuntime`                       |
 | `apps/worker`   | New: the workflow, its steps and the reconciler, built with Nitro                          |

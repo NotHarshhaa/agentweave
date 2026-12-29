@@ -1,5 +1,12 @@
 import type { AgentDefinition } from "./agent.js";
 import type {
+  Attempt,
+  AttemptEventDraft,
+  AttemptStart,
+  AttemptWork,
+  TerminalEventDraft,
+} from "./attempts.js";
+import type {
   ExecutionEvent,
   ExecutionInput,
   ExecutionRecord,
@@ -36,6 +43,31 @@ export interface ExecutionStore {
    * sequence or that follow a terminal event.
    */
   appendEvents(executionId: string, events: readonly ExecutionEvent[]): Promise<ExecutionRecord>;
+
+  /**
+   * Records that a model or tool call begins, on behalf of a process that may be a replacement for
+   * one that died. Also records the start of a queued execution. From then on, earlier attempts at
+   * the same work can no longer add events.
+   *
+   * Rejects with `ExecutionEndedError` if the execution has ended, and with
+   * `AttemptSupersededError` if it has moved on to a later step.
+   */
+  startAttempt(executionId: string, work: AttemptWork): Promise<AttemptStart>;
+
+  /**
+   * Appends an attempt's events and returns them as stored. The store chooses their sequence.
+   * Rejects with `ExecutionEndedError` or `AttemptSupersededError` if the attempt must stop.
+   *
+   * If the outcome of a call is unknown, start a new attempt rather than calling this again, which
+   * could record the same events twice.
+   */
+  appendToAttempt(
+    attempt: Attempt,
+    events: readonly AttemptEventDraft[],
+  ): Promise<ExecutionEvent[]>;
+
+  /** Ends the execution, or returns it unchanged if it has already ended. */
+  finishExecution(executionId: string, outcome: TerminalEventDraft): Promise<ExecutionRecord>;
 
   getExecution(executionId: string): Promise<ExecutionRecord | null>;
 
