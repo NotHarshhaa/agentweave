@@ -27,7 +27,9 @@ With a second server already running, it takes over from the killed one.
   What this costs in speed was not measured.
 - **Tools with side effects need an idempotency key.** No setting prevents a repeat when the process
   dies after the effect but before saving it. `executionId` and `toolCallId` were the same on both
-  attempts, so together they work as the key.
+  attempts here, but only because the stand-in model always returns the same ids. A real model gives a
+  repeated call new ones, so the key is reliable only with the save-first settings. See the
+  [design](../../docs/design/durable-execution.md#why-the-save-first-settings-are-required).
 - **Recovery is not instant.** The test sets `WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS=30`. Without
   it, the documentation says recovery can take about 8 minutes. Some recoveries wait for a second
   check that runs about once a minute, and that interval has no setting.
