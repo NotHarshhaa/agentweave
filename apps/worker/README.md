@@ -9,11 +9,13 @@ pnpm worker       # builds, creates the queue's tables, and starts on port 3070
 ```
 
 It reads `DATABASE_URL` and the providers' API keys from `.env`. Applications start runs with
-`DurableRuntime`, as the [main README](../../README.md#runs-that-survive-a-crash) shows.
+`DurableRuntime`, as the [main README](../../README.md#runs-that-survive-a-crash) shows, or through the
+[HTTP API](../api).
 
 ## Adding providers and tools
 
-Add them in [`registries.ts`](registries.ts) and restart. Agents themselves need no change here.
+Add them in [`packages/registries`](../../packages/registries/src/index.ts) and restart the worker and
+the API.
 
 A tool says what happens if the worker dies while it runs, when nobody can know whether it took
 effect:

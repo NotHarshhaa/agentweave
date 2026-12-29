@@ -7,7 +7,7 @@ An open-source platform for building and running AI agents in TypeScript, built 
 
 Define an agent, give it tools, run it against any major model provider, stream its events, and keep a full history of every run in PostgreSQL.
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. There is no dashboard, HTTP API or authentication yet. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API is new, and there is no dashboard yet. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ## Getting started
 
@@ -105,10 +105,31 @@ const runtime = new DurableRuntime({ store, providers, tools, startRun: queue.st
 const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns at once.
 ```
 
-- The worker must have the same providers and tools: add yours in its [`registries.ts`](apps/worker/registries.ts).
+- The worker must have the same providers and tools: add yours in [`packages/registries`](packages/registries/src/index.ts).
 - A tool that was interrupted is not run again unless it sets `onInterrupted: "retry"`, because it may already have taken effect.
 - `runtime.cancel(id)` works from any process. Within about a second the model call is aborted, and so is a running tool's `abortSignal`, so pass that on to whatever the tool waits for.
 - `followExecution(store, id, { afterSequence })` streams a run's events from any process.
+
+### HTTP API
+
+Any application can start an agent over HTTP, stream its events and cancel it. Start the worker first, because it creates the queue's tables:
+
+```bash
+pnpm db:migrate
+pnpm api-key create "My website"   # Prints the key once
+pnpm worker                        # In one terminal
+pnpm api                           # In another, on port 3000
+```
+
+```bash
+curl http://localhost:3000/api/v1/agents/assistant/executions \
+  -H "Authorization: Bearer $KEY" \
+  -d '{ "input": { "prompt": "What is 17.5% of 2340?" } }'
+
+curl -N http://localhost:3000/api/v1/executions/<execution-id>/events -H "Authorization: Bearer $KEY"
+```
+
+Add your agents in [`packages/registries`](packages/registries/src/index.ts). The endpoints are described in the [API's README](apps/api).
 
 ### Model providers
 
@@ -131,6 +152,8 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`providers`](packages/providers) | Model provider registry |
 | [`tool-registry`](packages/tool-registry) | Typed custom tools and a built-in calculator |
 | [`database`](packages/database) | PostgreSQL schema, migrations and execution store |
+| [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
+| [`api`](apps/api) | HTTP API: starts, streams and cancels executions, with API keys |
 | [`worker`](apps/worker) | Runs durable executions, and resumes them after a crash |
 
 Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces.
@@ -138,8 +161,8 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 ## Roadmap
 
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
-- [ ] **Agent engineering:** HTTP API, authentication, agent builder and playground, MCP servers, tool permissions
-- [ ] **Orchestration:** background workers, durable execution, multi-agent workflows, human approval
+- [ ] **Agent engineering:** ~~HTTP API, API keys~~, user accounts, agent builder and playground, MCP servers, tool permissions
+- [ ] **Orchestration:** ~~background workers, durable execution~~, multi-agent workflows, human approval
 - [ ] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
 - [ ] **Observability and governance:** tracing, cost tracking, access control, audit logs, budgets
 - [ ] **Deployment:** Docker, Kubernetes and Vercel

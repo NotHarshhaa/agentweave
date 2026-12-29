@@ -182,6 +182,9 @@ catalogs:
     '@eslint/js':
       specifier: ^10.0.1
       version: 10.0.1
+    '@hono/node-server':
+      specifier: ^2.2.0
+      version: 2.2.0
     '@types/node':
       specifier: ^22.0.0
       version: 22.20.8
@@ -203,6 +206,9 @@ catalogs:
     eslint:
       specifier: ^10.17.0
       version: 10.17.0
+    hono:
+      specifier: ^5.0.6
+      version: 5.0.6
     pg:
       specifier: ^8.23.1
       version: 8.23.1
@@ -257,6 +263,36 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
 
+  apps/api:
+    dependencies:
+      '@agentweave/agent-core':
+        specifier: workspace:*
+        version: link:../../packages/agent-core
+      '@agentweave/agent-runtime':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime
+      '@agentweave/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@agentweave/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@agentweave/registries':
+        specifier: workspace:*
+        version: link:../../packages/registries
+      '@agentweave/tool-registry':
+        specifier: workspace:*
+        version: link:../../packages/tool-registry
+      '@hono/node-server':
+        specifier: 'catalog:'
+        version: 2.2.0(hono@5.0.6)
+      hono:
+        specifier: 'catalog:'
+        version: 5.0.6
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
   apps/worker:
     dependencies:
       '@agentweave/agent-core':
@@ -271,6 +307,9 @@ importers:
       '@agentweave/providers':
         specifier: workspace:*
         version: link:../../packages/providers
+      '@agentweave/registries':
+        specifier: workspace:*
+        version: link:../../packages/registries
       '@agentweave/tool-registry':
         specifier: workspace:*
         version: link:../../packages/tool-registry
@@ -388,6 +427,18 @@ importers:
       ai:
         specifier: 'catalog:'
         version: 7.1.22(zod@4.6.7)
+
+  packages/registries:
+    dependencies:
+      '@agentweave/agent-core':
+        specifier: workspace:*
+        version: link:../agent-core
+      '@agentweave/providers':
+        specifier: workspace:*
+        version: link:../providers
+      '@agentweave/tool-registry':
+        specifier: workspace:*
+        version: link:../tool-registry
 
   packages/tool-registry:
     dependencies:
@@ -983,6 +1034,12 @@ packages:
 
   '@graphile/logger@0.2.0':
     resolution: {integrity: sha512-jjcWBokl9eb1gVJ85QmoaQ73CQ52xAaOCF29ukRbYNl6lY+ts0ErTaDYOBlejcbUs2OpaiqYLO5uDhyLFzWw4w==}
+
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2195,6 +2252,10 @@ packages:
     resolution: {integrity: sha512-o5cIFPKDvcNbz8gjVfiguXhjnByXuEPLT3c39hsxD59sLA/6odMTRQNT2DFskAo/i8URfwLZfnqJG1xjVCBi+Q==}
     engines: {node: '>=22.18'}
 
+  hono@5.0.6:
+    resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
+    engines: {node: '>=22.12.0'}
+
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
 
@@ -3354,6 +3415,10 @@ snapshots:
       levn: 0.4.1
 
   '@graphile/logger@0.2.0': {}
+
+  '@hono/node-server@2.2.0(hono@5.0.6)':
+    dependencies:
+      hono: 5.0.6
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4723,6 +4788,8 @@ snapshots:
   hashery@3.0.6:
     dependencies:
       hookified: 3.3.1
+
+  hono@5.0.6: {}
 
   hookified@1.15.1: {}
 

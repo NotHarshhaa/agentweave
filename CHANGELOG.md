@@ -2,13 +2,15 @@
 
 ## Unreleased
 
+- **HTTP API.** The new `apps/api` starts agents, streams their events and cancels them. Streams can be continued after a lost connection. Callers need a key, made with `pnpm api-key create <name>`.
+- **One place for agents, tools and providers.** `packages/registries` replaces `apps/worker/registries.ts`, and both the API and the worker use it.
 - **Runs that survive a crash.** `DurableRuntime` hands executions to the new `apps/worker`, built on the Workflow SDK and PostgreSQL. If the worker dies, another one continues from the last saved step.
 - **Interrupted tools.** Tools can set `onInterrupted: "retry"` to be run again after a crash. Otherwise the model is told that the call may or may not have taken effect. Tools also receive an `idempotencyKey`.
 - **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced.
 - **Cancelling stops the work.** A durable run that is cancelled, from any process, aborts its model call or its tool's `abortSignal` in about a second.
 - **Stuck runs are dealt with.** The worker starts executions whose application died before it could, and records `durable_run_lost` for those that the queue has lost.
 - Custom `ExecutionStore` implementations need four new methods: `startAttempt`, `appendToAttempt`, `finishExecution` and `listStalledExecutions`. Execution records have a new `durable` field.
-- PostgreSQL databases need `pnpm db:migrate`, which adds three columns.
+- PostgreSQL databases need `pnpm db:migrate`, which adds three columns and a table.
 
 ## 0.1.0 — Foundation (2026-12-29)
 

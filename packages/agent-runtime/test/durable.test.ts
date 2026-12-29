@@ -458,3 +458,21 @@ describe("reconcile", () => {
     expect(queue.startRun.mock.calls).toEqual([[id], [second.id]]);
   });
 });
+
+describe("followExecution", () => {
+  it("stops when its signal is aborted, and leaves the execution alone", async () => {
+    const store = new InMemoryExecutionStore();
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(agent),
+      input,
+      metadata: {},
+    });
+    await store.startAttempt(id, { type: "model", step: 1 });
+    const controller = new AbortController();
+    const reading = collect(followExecution(store, id, { abortSignal: controller.signal }));
+    setTimeout(() => controller.abort(), 50);
+    expect(await reading).toHaveLength(2);
+    expect((await store.getExecution(id))?.status).toBe("running");
+  });
+});

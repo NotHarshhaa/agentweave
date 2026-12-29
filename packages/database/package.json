@@ -20,7 +20,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js"
+    "db:migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
+    "api-key": "node --env-file-if-exists=../../.env dist/cli/api-key.js"
   },
   "dependencies": {
     "@agentweave/agent-core": "workspace:*",

@@ -1,0 +1,25 @@
+{
+  "name": "@agentweave/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HTTP API that starts, streams and cancels agent executions",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node --env-file-if-exists=../../.env dist/server.js"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/agent-runtime": "workspace:*",
+    "@agentweave/database": "workspace:*",
+    "@agentweave/providers": "workspace:*",
+    "@agentweave/registries": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "@hono/node-server": "catalog:",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  }
+}

@@ -11,10 +11,10 @@ export default defineConfig({
   preset: "node-server",
   serverDir: "./server",
   modules: ["workflow/nitro"],
-  // The crash test needs tools of its own, which must never be in a real worker.
-  alias: { "worker-registries": file(testing ? "./crash-test/registries.ts" : "./registries.ts") },
   // Under node_modules, because the build never ends if it finds other build output in this folder.
   ...(testing && {
+    // It needs tools of its own, which must never be in a real worker.
+    alias: { "@agentweave/registries": file("./crash-test/registries.ts") },
     output: { dir: file("./node_modules/.output-crash-test") },
     buildDir: file("./node_modules/.nitro-crash-test"),
   }),

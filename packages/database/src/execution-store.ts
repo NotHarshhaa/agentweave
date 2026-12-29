@@ -27,8 +27,7 @@ import type {
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { agents, agentVersions, executionEvents, executions, toolInvocations } from "./schema.js";
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+import { isUuid } from "./uuid.js";
 
 /** Stores executions in PostgreSQL. */
 export class PostgresExecutionStore implements ExecutionStore {
@@ -122,7 +121,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async getExecution(executionId: string): Promise<ExecutionRecord | null> {
-    if (!UUID.test(executionId)) return null;
+    if (!isUuid(executionId)) return null;
     const [row] = await selectExecutions(this.#db).where(eq(executions.id, executionId));
     return row ? toExecutionRecord(row) : null;
   }
@@ -170,7 +169,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     executionId: string,
     { afterSequence = 0 }: { afterSequence?: number } = {},
   ): Promise<ExecutionEvent[]> {
-    if (!UUID.test(executionId)) return [];
+    if (!isUuid(executionId)) return [];
     const rows = await this.#db
       .select()
       .from(executionEvents)
@@ -187,7 +186,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async listToolInvocations(executionId: string): Promise<ToolInvocationRecord[]> {
-    if (!UUID.test(executionId)) return [];
+    if (!isUuid(executionId)) return [];
     const rows = await this.#db
       .select()
       .from(toolInvocations)

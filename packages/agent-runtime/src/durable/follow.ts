@@ -4,6 +4,13 @@ import type { ExecutionEvent, ExecutionRecord, ExecutionStore } from "@agentweav
 
 const POLL_MS = 250;
 
+export interface FollowOptions {
+  /** Defaults to 0, which starts at the first event. */
+  afterSequence?: number;
+  /** Stops following when aborted. The execution carries on. */
+  abortSignal?: AbortSignal;
+}
+
 /**
  * Yields an execution's events until it ends, whichever process runs it. A reader that lost its
  * connection continues from the last event it saw by passing that event's `sequence`.
@@ -11,7 +18,7 @@ const POLL_MS = 250;
 export async function* followExecution(
   store: ExecutionStore,
   executionId: string,
-  { afterSequence = 0 }: { afterSequence?: number } = {},
+  { afterSequence = 0, abortSignal }: FollowOptions = {},
 ): AsyncGenerator<ExecutionEvent, void, undefined> {
   let last = afterSequence;
   while (true) {
@@ -24,7 +31,11 @@ export async function* followExecution(
       }
     }
     if (isTerminalStatus(execution.status)) return;
-    await sleep(POLL_MS);
+    try {
+      await sleep(POLL_MS, undefined, { signal: abortSignal });
+    } catch {
+      return;
+    }
   }
 }
 
