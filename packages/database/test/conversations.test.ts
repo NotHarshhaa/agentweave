@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { defineAgent } from "@agentweave/agent-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ConversationStore, PostgresExecutionStore } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const agent = defineAgent({
   id: "talker",
@@ -20,7 +22,7 @@ describe.each(targets)("conversations on $name", ({ open, skip }) => {
     beforeAll(async () => {
       database = await open();
       await database.migrate();
-      conversations = new ConversationStore(database.db);
+      conversations = new ConversationStore(database.db, "default");
       store = new PostgresExecutionStore(database.db);
     }, 60_000);
     afterAll(() => database.close());

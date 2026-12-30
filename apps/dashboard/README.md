@@ -22,13 +22,17 @@ To work on the dashboard itself, use `pnpm --filter @agentweave/dashboard dev`.
 
 ## Accounts
 
-People join with a link that works once, for 7 days. Admins create links on the Team page. AgentWeave
+People join with a link that works once, for 7 days. Admins create links on the Organization page. AgentWeave
 sends no email, so they pass the links on themselves, also when somebody forgot their password.
 
 | Role   | May                                                                                  |
 | ------ | ------------------------------------------------------------------------------------ |
-| Member | Build, run and test agents and workflows, edit memories, decide about tool calls, and **see every run and conversation** |
-| Admin  | Also manage users, API keys and MCP servers                                          |
+| Member of an organization | In all its projects: build, run and test agents and workflows, edit memories, decide about tool calls, and **see every run and conversation** |
+| Admin of an organization | Also manage its projects, members, API keys and budgets, and read its audit log |
+| Admin of the installation | Also manage all organizations and users, model prices and MCP servers. These are made on the Users page |
+
+If you can use several projects, choose one at the top of the sidebar. Everything but the admin pages shows
+that project only.
 
 On the server, `pnpm user reset <email>` prints a link for a new password, in case no admin can sign in.
 

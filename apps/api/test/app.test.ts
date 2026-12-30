@@ -4,13 +4,18 @@ import type { ExecutionEvent, ExecutionStore, McpToolRecord } from "@agentweave/
 import { DurableRuntime, EvaluationRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
 import {
   ApiKeyStore,
+  AuditLog,
+  BudgetStore,
   ConversationStore,
   DatasetStore,
   EvaluationRunStore,
   ManagedAgentStore,
   McpServerStore,
   MemoryStore,
+  OrganizationStore,
   PostgresExecutionStore,
+  PriceStore,
+  UsageStore,
   UserStore,
   WorkflowRunStore,
   WorkflowStore,
@@ -22,6 +27,7 @@ import { calculatorTool, ToolRegistry } from "@agentweave/tool-registry";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import type { ApiOptions } from "../src/app.js";
+import { authenticateWith } from "../src/authenticate.js";
 import { checkAgents } from "../src/check-agents.js";
 import { SignInLimiter } from "../src/sign-in-limiter.js";
 
@@ -29,6 +35,15 @@ import { SignInLimiter } from "../src/sign-in-limiter.js";
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const KEY = "aw_test";
+/** An API key that can only use the default project. */
+const caller = {
+  id: "1",
+  name: "Member",
+  role: "member" as const,
+  userId: null,
+  projectId: null,
+  organizations: {},
+};
 const agent = defineAgent({
   id: "assistant",
   name: "Assistant",
@@ -57,20 +72,27 @@ afterEach(async () => {
 });
 
 /** The API with a queue that accepts runs, but no worker: the tests play that part. */
-function setup(options: Partial<ApiOptions> = {}) {
-  const store: ExecutionStore = options.store ?? new InMemoryExecutionStore();
+function setup({
+  store = new InMemoryExecutionStore(),
+  ...options
+}: Partial<ApiOptions> & { store?: ExecutionStore } = {}) {
   const startRun = vi.fn<(id: string) => Promise<void>>(async () => {});
   const wakeRun = vi.fn<(id: string) => Promise<void>>(async () => {});
   const runtime = new DurableRuntime({ store, providers, tools, startRun, wakeRun });
   const verifyKey = vi.fn(async (key: string) =>
-    key === KEY ? { name: "Test key", role: "admin" as const, userId: null } : null,
+    key === KEY ? { ...caller, name: "Test key", role: "admin" as const } : null,
   );
   const readTools = vi.fn(async () => remoteTools);
   const mcp = { store: new McpServerStore(database.db), readTools };
-  const accounts = { users: new UserStore(database.db), keys: new ApiKeyStore(database.db) };
+  const organizations = new OrganizationStore(database.db);
+  const accounts = {
+    users: new UserStore(database.db),
+    keys: new ApiKeyStore(database.db),
+    organizations,
+  };
   const workflowRuns = new WorkflowRunStore(database.db);
   const workflows = {
-    store: new WorkflowStore(database.db),
+    store: new WorkflowStore(database.db, "default"),
     runs: workflowRuns,
     runtime: new WorkflowRuntime({
       runs: workflowRuns,
@@ -78,7 +100,7 @@ function setup(options: Partial<ApiOptions> = {}) {
       check: (definition) => runtime.check(definition),
     }),
   };
-  const memories = new MemoryStore(database.db);
+  const memories = new MemoryStore(database.db, "default");
   const embed = vi.fn(async (_model: unknown, texts: string[]) => texts.map(() => [1, 0]));
   const memory = {
     store: memories,
@@ -87,7 +109,7 @@ function setup(options: Partial<ApiOptions> = {}) {
   };
   const evaluationRuns = new EvaluationRunStore(database.db);
   const evaluations = {
-    datasets: new DatasetStore(database.db),
+    datasets: new DatasetStore(database.db, "default"),
     runs: evaluationRuns,
     runtime: new EvaluationRuntime({
       runs: evaluationRuns,
@@ -96,19 +118,28 @@ function setup(options: Partial<ApiOptions> = {}) {
     }),
   };
   const app = createApp({
-    memory,
-    conversations: new ConversationStore(database.db),
-    evaluations,
+    openProject: () => ({
+      memory,
+      conversations: new ConversationStore(database.db, "default"),
+      evaluations,
+      managedAgents: new ManagedAgentStore(database.db, "default"),
+      tools,
+      workflows,
+      store,
+      runtime,
+    }),
     agents: [agent],
-    managedAgents: new ManagedAgentStore(database.db),
     providers: providers.list(),
-    tools,
     mcp,
-    workflows,
-    store,
-    runtime,
     verifyKey,
     accounts,
+    governance: {
+      organizations,
+      audit: new AuditLog(database.db),
+      budgets: new BudgetStore(database.db),
+      prices: new PriceStore(database.db),
+      usage: new UsageStore(database.db),
+    },
     ...options,
   });
 
@@ -603,7 +634,7 @@ describe("MCP servers", () => {
   });
 
   it("are only for admins", async () => {
-    const verifyKey = async () => ({ name: "Member", role: "member" as const, userId: null });
+    const verifyKey = async () => ({ ...caller, projectId: "default" });
     const { send, readTools } = setup({ verifyKey });
     for (const [method, path] of [
       ["GET", "/mcp-servers"],
@@ -828,12 +859,9 @@ describe("accounts", () => {
   /** The API as the server sets it up, for people who are signed in. */
   function withUsers() {
     const users = new UserStore(database.db);
-    const context = setup({
-      verifyKey: async (token) => {
-        const user = await users.verifySession(token);
-        return user && { name: user.name, role: user.role, userId: user.id };
-      },
-    });
+    const keys = new ApiKeyStore(database.db);
+    const organizations = new OrganizationStore(database.db);
+    const context = setup({ verifyKey: authenticateWith({ users, keys, organizations }) });
     const as =
       (token = "") =>
       (method: string, path: string, body?: unknown) =>

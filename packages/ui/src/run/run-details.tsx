@@ -10,11 +10,21 @@ interface RunDetailsProps {
   /** When it was started, however the page wants to show that. */
   started?: ReactNode;
   id?: string;
+  /** More about the run, below its tokens. */
+  facts?: { label: string; value: ReactNode }[];
   /** The time that a run in progress has reached. */
   now: string | number | null;
 }
 
-export function RunDetails({ run, agentName, agentVersion, started, id, now }: RunDetailsProps) {
+export function RunDetails({
+  run,
+  agentName,
+  agentVersion,
+  started,
+  id,
+  facts = [],
+  now,
+}: RunDetailsProps) {
   const end = run.completedAt ?? now;
   return (
     <div className="flex flex-col gap-6 p-4 text-sm">
@@ -32,6 +42,11 @@ export function RunDetails({ run, agentName, agentVersion, started, id, now }: R
         <Fact label="Duration">{end ? formatDuration(run.startedAt, end) : "–"}</Fact>
         <Fact label="Input tokens">{formatNumber(run.usage.inputTokens)}</Fact>
         <Fact label="Output tokens">{formatNumber(run.usage.outputTokens)}</Fact>
+        {facts.map(({ label, value }) => (
+          <Fact key={label} label={label}>
+            {value}
+          </Fact>
+        ))}
       </dl>
       <Timeline run={run} now={end} />
       {id && (

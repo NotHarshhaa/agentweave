@@ -71,6 +71,13 @@
       "when": 1798615571438,
       "tag": "0009_memory_evaluation",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798617592630,
+      "tag": "0010_governance",
+      "breakpoints": true
     }
   ]
 }

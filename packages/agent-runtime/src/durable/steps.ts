@@ -1,4 +1,5 @@
 import {
+  BudgetExhaustedError,
   ExecutionEndedError,
   ExecutionNotFoundError,
   isTerminalStatus,
@@ -8,6 +9,7 @@ import type {
   AgentDefinition,
   Attempt,
   AttemptEventDraft,
+  BudgetGuard,
   ExecutionError,
   ExecutionRecord,
   ExecutionStore,
@@ -43,7 +45,10 @@ import type {
 export interface DurableStepsOptions {
   store: ExecutionStore;
   providers: ModelProviderRegistry;
-  tools: ToolSource;
+  /** The tools for all projects, or those of the given one. */
+  tools: ToolSource | ((projectId: string) => ToolSource);
+  /** Asked before every model call. Without it, there are no budgets. */
+  budgets?: BudgetGuard;
 }
 
 /** How often the same work may start. After that, the work itself is probably what kills us. */
@@ -64,12 +69,14 @@ type Draft = AttemptEventDraft extends infer Event
 export class DurableSteps implements DurableLoopSteps {
   readonly #store: ExecutionStore;
   readonly #providers: ModelProviderRegistry;
-  readonly #tools: ToolSource;
+  readonly #toolsOf: (projectId: string) => ToolSource;
+  readonly #budgets: BudgetGuard | undefined;
 
-  constructor({ store, providers, tools }: DurableStepsOptions) {
+  constructor({ store, providers, tools, budgets }: DurableStepsOptions) {
     this.#store = store;
     this.#providers = providers;
-    this.#tools = tools;
+    this.#toolsOf = typeof tools === "function" ? tools : () => tools;
+    this.#budgets = budgets;
   }
 
   async load(executionId: string): Promise<DurablePlan | null> {
@@ -84,12 +91,17 @@ export class DurableSteps implements DurableLoopSteps {
     messages: ModelMessage[],
     remainingMs: number,
   ): Promise<ModelStepResult> {
-    const { agent, unattended } = await this.#execution(executionId);
+    const execution = await this.#execution(executionId);
     return endedAsResult(async () => {
+      const exhausted = await this.#budgets?.findExhausted(execution.projectId, execution.agentId);
+      if (exhausted) {
+        const { code, message } = new BudgetExhaustedError(exhausted);
+        return { status: "failed", error: { code, message } };
+      }
       const start = await this.#store.startAttempt(executionId, { type: "model", step });
       if (start.status === "finished") throw new Error("A model call has no recorded outcome.");
       if (start.attempt.number > MAX_ATTEMPTS) return tooManyInterruptions("model call");
-      return this.#streamReply(start.attempt, agent, unattended, messages, remainingMs);
+      return this.#streamReply(start.attempt, execution, messages, remainingMs);
     });
   }
 
@@ -114,7 +126,7 @@ export class DurableSteps implements DurableLoopSteps {
     call: DurableToolCall,
     remainingMs: number,
   ): Promise<ToolStepResult> {
-    const { agent, unattended } = await this.#execution(executionId);
+    const { projectId, agent, unattended } = await this.#execution(executionId);
     return endedAsResult(async () => {
       const start = await this.#store.startAttempt(executionId, {
         type: "tool",
@@ -155,7 +167,7 @@ export class DurableSteps implements DurableLoopSteps {
         if (!agent.tools.includes(call.toolName)) {
           return await fail("tool_error", `There is no tool named "${call.toolName}".`);
         }
-        tool = (await this.#tools.resolve([call.toolName]))[0]!;
+        tool = (await this.#toolsOf(projectId).resolve([call.toolName]))[0]!;
         const parsed = await tool.inputSchema.safeParseAsync(call.input);
         if (!parsed.success) {
           return await fail(
@@ -229,8 +241,7 @@ export class DurableSteps implements DurableLoopSteps {
 
   async #streamReply(
     attempt: Attempt,
-    agent: AgentDefinition,
-    unattended: boolean,
+    { projectId, agent, unattended }: ExecutionRecord,
     messages: ModelMessage[],
     remainingMs: number,
   ): Promise<ModelStepResult> {
@@ -242,7 +253,7 @@ export class DurableSteps implements DurableLoopSteps {
       () => watch.abort(),
     );
 
-    const allowedTools = (await this.#tools.resolve(agent.tools)).filter(
+    const allowedTools = (await this.#toolsOf(projectId).resolve(agent.tools)).filter(
       (tool) => toolPermission(agent, tool) !== "deny",
     );
     const toolCalls: DurableToolCall[] = [];

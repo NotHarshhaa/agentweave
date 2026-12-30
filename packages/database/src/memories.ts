@@ -21,39 +21,49 @@ export interface NewMemoryEntry extends MemoryEntryInput {
   passages: { text: string; embedding: number[] }[];
 }
 
-const { memoryId: _memoryId, saveKey: _saveKey, ...entryColumns } = getTableColumns(memoryEntries);
+const { projectId: _project, ...memoryColumns } = getTableColumns(memories);
+const {
+  projectId: _projectId,
+  memoryId: _memoryId,
+  saveKey: _saveKey,
+  ...entryColumns
+} = getTableColumns(memoryEntries);
 
-/** Texts with vectors that say what they mean. Needs PostgreSQL with pgvector. */
+/** The memories of one project: texts with vectors that say what they mean. Needs PostgreSQL with pgvector. */
 export class MemoryStore {
   readonly #db: Database;
+  readonly #projectId: string;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   /** Returns null if the id is taken. */
   async create(input: MemoryInput, createdBy: string): Promise<MemoryRecord | null> {
     const [created] = await this.#db
       .insert(memories)
-      .values({ ...storable(input), createdBy })
+      .values({ ...storable(input), projectId: this.#projectId, createdBy })
       .onConflictDoNothing()
-      .returning();
+      .returning(memoryColumns);
     return created ? { ...created, entryCount: 0 } : null;
   }
 
   async get(id: string): Promise<MemoryRecord | null> {
-    const [found] = await this.#select().where(eq(memories.id, id));
+    const [found] = await this.#select().where(this.#is(id));
     return found ?? null;
   }
 
   async list(): Promise<MemoryRecord[]> {
-    return this.#select().orderBy(asc(memories.name), asc(memories.id));
+    return this.#select()
+      .where(eq(memories.projectId, this.#projectId))
+      .orderBy(asc(memories.name), asc(memories.id));
   }
 
   async delete(id: string): Promise<boolean> {
     const deleted = await this.#db
       .delete(memories)
-      .where(eq(memories.id, id))
+      .where(this.#is(id))
       .returning({ id: memories.id });
     return deleted.length > 0;
   }
@@ -65,6 +75,7 @@ export class MemoryStore {
         .insert(memoryEntries)
         .values({
           id,
+          projectId: this.#projectId,
           ...storable(entry),
           executionId: executionId ?? null,
           saveKey: saveKey ?? null,
@@ -82,6 +93,7 @@ export class MemoryStore {
         passages.map(({ text, embedding }, position) => ({
           entryId: id,
           position,
+          projectId: this.#projectId,
           memoryId: entry.memoryId,
           text: storable(text),
           embedding,
@@ -96,7 +108,7 @@ export class MemoryStore {
     return this.#db
       .select(entryColumns)
       .from(memoryEntries)
-      .where(eq(memoryEntries.memoryId, memoryId))
+      .where(this.#isIn(memoryId))
       .orderBy(desc(memoryEntries.createdAt))
       .limit(limit);
   }
@@ -105,7 +117,7 @@ export class MemoryStore {
     if (!isUuid(id)) return false;
     const deleted = await this.#db
       .delete(memoryEntries)
-      .where(and(eq(memoryEntries.id, id), eq(memoryEntries.memoryId, memoryId)))
+      .where(and(eq(memoryEntries.id, id), this.#isIn(memoryId)))
       .returning({ id: memoryEntries.id });
     return deleted.length > 0;
   }
@@ -122,17 +134,33 @@ export class MemoryStore {
       })
       .from(memoryPassages)
       .innerJoin(memoryEntries, eq(memoryEntries.id, memoryPassages.entryId))
-      .where(eq(memoryPassages.memoryId, memoryId))
+      .where(
+        and(eq(memoryPassages.projectId, this.#projectId), eq(memoryPassages.memoryId, memoryId)),
+      )
       .orderBy(distance)
       .limit(limit);
   }
 
+  #is(id: string) {
+    return and(eq(memories.projectId, this.#projectId), eq(memories.id, id));
+  }
+
+  #isIn(memoryId: string) {
+    return and(eq(memoryEntries.projectId, this.#projectId), eq(memoryEntries.memoryId, memoryId));
+  }
+
   #select() {
     return this.#db
-      .select({ ...getTableColumns(memories), entryCount: count(memoryEntries.id) })
+      .select({ ...memoryColumns, entryCount: count(memoryEntries.id) })
       .from(memories)
-      .leftJoin(memoryEntries, eq(memoryEntries.memoryId, memories.id))
-      .groupBy(memories.id)
+      .leftJoin(
+        memoryEntries,
+        and(
+          eq(memoryEntries.projectId, memories.projectId),
+          eq(memoryEntries.memoryId, memories.id),
+        ),
+      )
+      .groupBy(memories.projectId, memories.id)
       .$dynamic();
   }
 }

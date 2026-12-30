@@ -58,7 +58,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows, memory, evaluation and user accounts are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows, memory, evaluation, user accounts, cost tracking and tracing are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 
@@ -117,7 +117,7 @@ AgentWeave is designed around a modular architecture with a clear separation bet
 
 ### Planned Architecture
 
-> This diagram shows the target design, not what you can run today. So far, the dashboard, HTTP API, agent runtime, worker, multi-agent workflows, semantic memory, evaluation, custom and MCP tools, model providers and PostgreSQL storage are built. OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
+> This diagram shows the target design, not what you can run today. So far, the dashboard, HTTP API, agent runtime, worker, multi-agent workflows, semantic memory, evaluation, custom and MCP tools, model providers, governance, OpenTelemetry traces and PostgreSQL storage are built. Object storage is among the parts still to come. See the [roadmap](#roadmap).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
@@ -256,9 +256,26 @@ pnpm user invite admin    # Prints a link with which you create your account
 - **Conversations:** talk to an agent that remembers what was said before.
 - **Memories:** keep texts that agents find by meaning, with pgvector. Agents can add to them if you approve.
 - **Datasets:** test an agent with many questions before you publish a change, and see what got better or worse.
-- **Team:** invite people as members or admins.
+- **Traces:** see what a run did, how long each step took, and what it cost.
+- **Usage and budgets:** follow the cost of agents and models, and stop runs when a budget is used up.
+- **Organizations and projects:** give each team its own agents, runs and data, and its own admins.
+- **Audit log:** see who changed what.
 
 See the [dashboard's README](apps/dashboard).
+
+---
+
+### Costs, budgets and traces
+
+An admin enters what your models cost on the Model prices page, because prices change and depend on your contract. From then on, every run has a cost. Budgets limit what an organization, a project or an agent may spend per day or month. The worker checks them before each model call.
+
+To send the traces of finished runs to an OpenTelemetry collector, Jaeger or a similar service, set its address in `.env` and restart the worker:
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+```
+
+Traces have names, times, token counts and error messages, but no prompts, answers or tool inputs. See the [worker's README](apps/worker#traces).
 
 ---
 
@@ -297,10 +314,11 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`providers`](packages/providers) | Model provider registry |
 | [`tool-registry`](packages/tool-registry) | Typed custom tools and a built-in calculator |
 | [`mcp`](packages/mcp) | Reads and calls the tools of MCP servers |
+| [`observability`](packages/observability) | Turns the history of a run into a trace, and sends it to an OpenTelemetry collector |
 | [`memory`](packages/memory) | Splits texts, finds them by meaning, and gives agents tools for both |
-| [`database`](packages/database) | PostgreSQL schema, migrations, and the stores for executions, agents, workflows, conversations, memories, evaluations and users |
+| [`database`](packages/database) | PostgreSQL schema, migrations, and the stores for executions, agents, workflows, conversations, memories, evaluations, organizations, budgets, costs and the audit log |
 | [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
-| [`api`](apps/api) | HTTP API: agents, workflows, conversations, memories, evaluations, approvals and accounts |
+| [`api`](apps/api) | HTTP API: agents, workflows, conversations, memories, evaluations, approvals, organizations, budgets and accounts |
 | [`dashboard`](apps/dashboard) | Web dashboard, built with Next.js, shadcn/ui and AI Elements |
 | [`web`](apps/web) | Public website, with a demo that replays recorded runs |
 | [`ui`](packages/ui) | Interface components shared by the dashboard and the website |
@@ -316,7 +334,7 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 - [x] **Agent engineering:** HTTP API, API keys, dashboard, user accounts, agent builder and playground, MCP servers, tool permissions
 - [x] **Orchestration:** background workers, durable execution, multi-agent workflows, human approval
 - [x] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
-- [ ] **Observability and governance:** tracing, cost tracking, organizations and projects, audit logs, budgets
+- [x] **Observability and governance:** tracing, cost tracking, organizations and projects, audit logs, budgets
 - [ ] **Deployment:** Docker, Kubernetes and Vercel
 
 ---

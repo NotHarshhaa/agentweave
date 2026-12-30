@@ -25,6 +25,29 @@ effect:
 - `onInterrupted: "retry"`: it is run again. Use this for tools that only read, or that pass
   `idempotencyKey` to a service that ignores repeats.
 
+## Budgets
+
+Before each model call, the worker checks the [budgets](../api#costs-and-budgets) that apply. If one is
+used up, the execution fails with `budget_exhausted`. A call that has started is not stopped.
+
+## Traces
+
+If `OTEL_EXPORTER_OTLP_ENDPOINT` is set, the worker sends a trace of every execution once it has ended, as
+JSON over HTTP. The [other standard variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/)
+for the endpoint and headers work too, and so do `OTEL_SERVICE_NAME` and `OTEL_SDK_DISABLED`.
+
+To try it with [Jaeger](https://www.jaegertracing.io), which then shows the traces on `http://localhost:16686`:
+
+```bash
+docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger
+```
+
+- Model and tool calls have the names of OpenTelemetry's conventions for generative AI. **Prompts, answers
+  and tool inputs are left out,** but error messages are not, and those of your tools could contain data.
+- The trace's id is the execution's id without dashes.
+- If the collector does not answer, the worker tries again for executions of the last 24 hours. A trace
+  can arrive twice, with the same ids.
+
 ## Waiting for people
 
 An execution whose tool needs approval waits without using the worker, for as long as it takes. The time

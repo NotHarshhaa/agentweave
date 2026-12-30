@@ -18,6 +18,7 @@
     "@agentweave/database": "workspace:*",
     "@agentweave/mcp": "workspace:*",
     "@agentweave/memory": "workspace:*",
+    "@agentweave/observability": "workspace:*",
     "@agentweave/providers": "workspace:*",
     "@agentweave/registries": "workspace:*",
     "@agentweave/tool-registry": "workspace:*",

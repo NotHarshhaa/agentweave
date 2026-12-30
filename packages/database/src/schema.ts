@@ -1,5 +1,6 @@
 import {
   approvalStatuses,
+  budgetPeriods,
   evaluationRunStatuses,
   executionStatusSchema,
   userRoles,
@@ -7,6 +8,7 @@ import {
 } from "@agentweave/agent-core";
 import type {
   AgentDefinition,
+  AuditActor,
   Dataset,
   EvaluationCounts,
   ExecutionError,
@@ -23,9 +25,12 @@ import type {
 } from "@agentweave/agent-core";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   customType,
+  doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -52,11 +57,43 @@ const vector = customType<{ data: number[]; driverData: string }>({
   fromDriver: (value) => JSON.parse(value) as number[],
 });
 
-export const agents = pgTable("agents", {
-  /** The slug from the agent definition. */
+/** People who work together, and their projects. */
+export const organizations = pgTable("organizations", {
   id: text().primaryKey(),
+  name: text().notNull(),
   createdAt: createdAt(),
 });
+
+/** Every agent, run and other piece of data belongs to one of these. */
+export const projects = pgTable(
+  "projects",
+  {
+    id: text().primaryKey(),
+    organizationId: text()
+      .notNull()
+      .references(() => organizations.id),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index("projects_organization_idx").on(table.organizationId)],
+);
+
+const projectId = () =>
+  text()
+    .notNull()
+    .references(() => projects.id);
+
+export const agents = pgTable(
+  "agents",
+  {
+    projectId: projectId(),
+    /** The slug from the agent definition. */
+    id: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.id] })],
+);
 
 /** Keys for the HTTP API. */
 export const apiKeys = pgTable(
@@ -65,11 +102,16 @@ export const apiKeys = pgTable(
     id: uuid().primaryKey(),
     name: text().notNull(),
     role: text({ enum: userRoles }).notNull().default("member"),
+    /** The only project that the key can use. Null for admins' keys, which can use all. */
+    projectId: text().references(() => projects.id),
     keyHash: text().notNull().unique("api_keys_key_hash_key"),
     createdAt: createdAt(),
     revokedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [oneOf("api_keys_role_check", table.role, userRoles)],
+  (table) => [
+    oneOf("api_keys_role_check", table.role, userRoles),
+    check("api_keys_project_check", sql`(${table.role} = 'admin') = (${table.projectId} is null)`),
+  ],
 );
 
 export const users = pgTable(
@@ -85,6 +127,25 @@ export const users = pgTable(
     disabledAt: timestamp({ withTimezone: true }),
   },
   (table) => [oneOf("users_role_check", table.role, userRoles)],
+);
+
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    organizationId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text({ enum: userRoles }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.userId] }),
+    oneOf("organization_members_role_check", table.role, userRoles),
+    index("organization_members_user_idx").on(table.userId),
+  ],
 );
 
 export const sessions = pgTable(
@@ -108,6 +169,8 @@ export const invites = pgTable(
     tokenHash: text().notNull().unique("invites_token_hash_key"),
     role: text({ enum: userRoles }).notNull(),
     userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+    organizationId: text().references(() => organizations.id, { onDelete: "cascade" }),
+    organizationRole: text({ enum: userRoles }),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
@@ -132,33 +195,50 @@ export const agentVersions = pgTable(
   "agent_versions",
   {
     id: uuid().primaryKey().defaultRandom(),
-    agentId: text()
-      .notNull()
-      .references(() => agents.id),
+    projectId: text().notNull(),
+    agentId: text().notNull(),
     version: integer().notNull(),
     definition: jsonb().$type<AgentDefinition>().notNull(),
     createdAt: createdAt(),
   },
-  (table) => [unique("agent_versions_agent_version_key").on(table.agentId, table.version)],
+  (table) => [
+    unique("agent_versions_agent_version_key").on(table.projectId, table.agentId, table.version),
+    foreignKey({
+      name: "agent_versions_agent_fk",
+      columns: [table.projectId, table.agentId],
+      foreignColumns: [agents.projectId, agents.id],
+    }),
+  ],
 );
 
 /** Agents that people edit while the system runs. Those defined in code are not here. */
-export const managedAgents = pgTable("managed_agents", {
-  id: text()
-    .primaryKey()
-    .references(() => agents.id),
-  draft: jsonb().$type<AgentDefinition>().notNull(),
-  /** The version that runs outside the playground. */
-  publishedVersion: integer(),
-  createdBy: text().notNull(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+export const managedAgents = pgTable(
+  "managed_agents",
+  {
+    projectId: text().notNull(),
+    id: text().notNull(),
+    draft: jsonb().$type<AgentDefinition>().notNull(),
+    /** The version that runs outside the playground. */
+    publishedVersion: integer(),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.id] }),
+    foreignKey({
+      name: "managed_agents_agent_fk",
+      columns: [table.projectId, table.id],
+      foreignColumns: [agents.projectId, agents.id],
+    }),
+  ],
+);
 
 export const executions = pgTable(
   "executions",
   {
     id: uuid().primaryKey(),
+    projectId: projectId(),
     agentVersionId: uuid()
       .notNull()
       .references(() => agentVersions.id),
@@ -176,12 +256,17 @@ export const executions = pgTable(
     createdAt: createdAt(),
     startedAt: timestamp({ withTimezone: true }),
     completedAt: timestamp({ withTimezone: true }),
+    /** When its trace was sent to the OpenTelemetry collector. */
+    traceExportedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     oneOf("executions_status_check", table.status, executionStatusSchema.options),
     index("executions_agent_version_created_idx").on(table.agentVersionId, table.createdAt),
     index("executions_status_created_idx").on(table.status, table.createdAt),
-    index("executions_created_idx").on(table.createdAt),
+    index("executions_project_created_idx").on(table.projectId, table.createdAt),
+    index("executions_trace_pending_idx")
+      .on(table.completedAt)
+      .where(sql`${table.traceExportedAt} is null`),
   ],
 );
 
@@ -201,6 +286,88 @@ export const executionEvents = pgTable(
   (table) => [
     unique("execution_events_execution_sequence_key").on(table.executionId, table.sequence),
   ],
+);
+
+/** What each answer of a model used and cost. Costs and budgets are sums of these. */
+export const modelCalls = pgTable(
+  "model_calls",
+  {
+    executionId: uuid()
+      .notNull()
+      .references(() => executions.id, { onDelete: "cascade" }),
+    /** Of the event with the answer. An interrupted step can have more than one, all paid for. */
+    sequence: integer().notNull(),
+    /** This and the agent again here, so that sums need no other table. */
+    projectId: text().notNull(),
+    agentId: text().notNull(),
+    provider: text().notNull(),
+    modelId: text().notNull(),
+    inputTokens: integer().notNull(),
+    outputTokens: integer().notNull(),
+    /** In US dollars, at the price of that time. Null while the model has no price. */
+    cost: doublePrecision(),
+    at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.executionId, table.sequence] }),
+    index("model_calls_project_at_idx").on(table.projectId, table.at),
+  ],
+);
+
+/** In US dollars per million tokens. */
+export const modelPrices = pgTable(
+  "model_prices",
+  {
+    provider: text().notNull(),
+    modelId: text().notNull(),
+    inputPerMillion: doublePrecision().notNull(),
+    outputPerMillion: doublePrecision().notNull(),
+    updatedBy: text().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.provider, table.modelId] })],
+);
+
+/** The most that an organization, one of its projects or an agent may spend. */
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid().primaryKey(),
+    organizationId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Null for the whole organization. */
+    projectId: text().references(() => projects.id, { onDelete: "cascade" }),
+    /** Null for all agents. Not a reference, because agents in code may not have run yet. */
+    agentId: text(),
+    period: text({ enum: budgetPeriods }).notNull(),
+    limit: doublePrecision().notNull(),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    oneOf("budgets_period_check", table.period, budgetPeriods),
+    check("budgets_agent_check", sql`${table.agentId} is null or ${table.projectId} is not null`),
+    unique("budgets_scope_key")
+      .on(table.organizationId, table.projectId, table.agentId, table.period)
+      .nullsNotDistinct(),
+  ],
+);
+
+/** Who changed what. Rows are never updated, and have no references, so they outlive all else. */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    actor: jsonb().$type<AuditActor>().notNull(),
+    action: text().notNull(),
+    target: text(),
+    organizationId: text(),
+    projectId: text(),
+    details: jsonb().$type<Record<string, JsonValue>>().notNull(),
+  },
+  (table) => [index("audit_events_organization_idx").on(table.organizationId, table.id)],
 );
 
 /** Tool calls that a person has to decide about. */
@@ -256,18 +423,24 @@ export const toolInvocations = pgTable(
 );
 
 /** Several agents that work together. */
-export const workflows = pgTable("workflows", {
-  id: text().primaryKey(),
-  definition: jsonb().$type<WorkflowDefinition>().notNull(),
-  createdBy: text().notNull(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+export const workflows = pgTable(
+  "workflows",
+  {
+    projectId: projectId(),
+    id: text().notNull(),
+    definition: jsonb().$type<WorkflowDefinition>().notNull(),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.id] })],
+);
 
 export const workflowRuns = pgTable(
   "workflow_runs",
   {
     id: uuid().primaryKey(),
+    projectId: projectId(),
     /** Not a reference, because runs outlive their workflow. */
     workflowId: text().notNull(),
     definition: jsonb().$type<WorkflowDefinition>().notNull(),
@@ -282,7 +455,11 @@ export const workflowRuns = pgTable(
   },
   (table) => [
     oneOf("workflow_runs_status_check", table.status, workflowRunStatuses),
-    index("workflow_runs_workflow_created_idx").on(table.workflowId, table.createdAt),
+    index("workflow_runs_workflow_created_idx").on(
+      table.projectId,
+      table.workflowId,
+      table.createdAt,
+    ),
     index("workflow_runs_status_created_idx").on(table.status, table.createdAt),
   ],
 );
@@ -307,6 +484,7 @@ export const conversations = pgTable(
   "conversations",
   {
     id: uuid().primaryKey(),
+    projectId: projectId(),
     /** Not a reference, because agents that have never run are not in the table. */
     agentId: text().notNull(),
     title: text().notNull(),
@@ -314,7 +492,7 @@ export const conversations = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("conversations_updated_idx").on(table.updatedAt)],
+  (table) => [index("conversations_project_updated_idx").on(table.projectId, table.updatedAt)],
 );
 
 /** Which execution answers which message. */
@@ -334,22 +512,26 @@ export const conversationTurns = pgTable(
 );
 
 /** Collections of texts that agents can search by meaning. */
-export const memories = pgTable("memories", {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  description: text().notNull(),
-  embedding: jsonb().$type<MemoryInput["embedding"]>().notNull(),
-  createdBy: text().notNull(),
-  createdAt: createdAt(),
-});
+export const memories = pgTable(
+  "memories",
+  {
+    projectId: projectId(),
+    id: text().notNull(),
+    name: text().notNull(),
+    description: text().notNull(),
+    embedding: jsonb().$type<MemoryInput["embedding"]>().notNull(),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.id] })],
+);
 
 export const memoryEntries = pgTable(
   "memory_entries",
   {
     id: uuid().primaryKey(),
-    memoryId: text()
-      .notNull()
-      .references(() => memories.id, { onDelete: "cascade" }),
+    projectId: text().notNull(),
+    memoryId: text().notNull(),
     title: text().notNull(),
     text: text().notNull(),
     createdBy: text().notNull(),
@@ -359,7 +541,14 @@ export const memoryEntries = pgTable(
     saveKey: text().unique("memory_entries_save_key_key"),
     createdAt: createdAt(),
   },
-  (table) => [index("memory_entries_memory_created_idx").on(table.memoryId, table.createdAt)],
+  (table) => [
+    index("memory_entries_memory_created_idx").on(table.projectId, table.memoryId, table.createdAt),
+    foreignKey({
+      name: "memory_entries_memory_fk",
+      columns: [table.projectId, table.memoryId],
+      foreignColumns: [memories.projectId, memories.id],
+    }).onDelete("cascade"),
+  ],
 );
 
 /** The parts of an entry that are searched. */
@@ -370,30 +559,37 @@ export const memoryPassages = pgTable(
       .notNull()
       .references(() => memoryEntries.id, { onDelete: "cascade" }),
     position: integer().notNull(),
-    /** Again here, so that a search only reads the passages of its memory. */
+    /** These two again here, so that a search only reads the passages of its memory. */
+    projectId: text().notNull(),
     memoryId: text().notNull(),
     text: text().notNull(),
     embedding: vector().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.position] }),
-    index("memory_passages_memory_idx").on(table.memoryId),
+    index("memory_passages_memory_idx").on(table.projectId, table.memoryId),
   ],
 );
 
 /** Questions for agents, with what must be true of the answers. */
-export const datasets = pgTable("datasets", {
-  id: text().primaryKey(),
-  definition: jsonb().$type<Dataset>().notNull(),
-  createdBy: text().notNull(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+export const datasets = pgTable(
+  "datasets",
+  {
+    projectId: projectId(),
+    id: text().notNull(),
+    definition: jsonb().$type<Dataset>().notNull(),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.id] })],
+);
 
 export const evaluationRuns = pgTable(
   "evaluation_runs",
   {
     id: uuid().primaryKey(),
+    projectId: projectId(),
     /** Not a reference, because runs outlive their dataset. */
     datasetId: text().notNull(),
     dataset: jsonb().$type<Dataset>().notNull(),
@@ -409,7 +605,11 @@ export const evaluationRuns = pgTable(
   },
   (table) => [
     oneOf("evaluation_runs_status_check", table.status, evaluationRunStatuses),
-    index("evaluation_runs_dataset_created_idx").on(table.datasetId, table.createdAt),
+    index("evaluation_runs_dataset_created_idx").on(
+      table.projectId,
+      table.datasetId,
+      table.createdAt,
+    ),
     index("evaluation_runs_status_created_idx").on(table.status, table.createdAt),
   ],
 );

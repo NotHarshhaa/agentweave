@@ -1,6 +1,7 @@
 "use client";
 
 import { CopyIcon, PanelRightIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +19,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@agentweave/ui/components/sheet";
+import { formatCost } from "@agentweave/ui/run/format";
+import { send } from "@/lib/client";
 import { cancelRun, startRun } from "@/lib/run-actions";
 import type { RunView } from "@agentweave/ui/run/run-view";
 import { isActive } from "@/lib/types";
@@ -45,6 +48,18 @@ export function RunScreen({ record, agent }: { record: Run; agent: Agent | null 
     }
   };
   const answer = run.steps.at(-1)?.text;
+  const cost = useCost(record, run.status);
+  const facts = [
+    { label: "Cost", value: cost === null ? "No price set" : formatCost(cost) },
+    {
+      label: "Trace",
+      value: (
+        <Link href={`/runs/${record.id}/trace`} className="underline underline-offset-4">
+          Show all steps
+        </Link>
+      ),
+    },
+  ];
   const details = (
     <RunDetails
       run={shown}
@@ -52,6 +67,7 @@ export function RunScreen({ record, agent }: { record: Run; agent: Agent | null 
       agentVersion={record.agentVersion}
       started={<TimeAgo date={record.createdAt} />}
       id={record.id}
+      facts={facts}
       now={now}
     />
   );
@@ -142,6 +158,20 @@ export function RunScreen({ record, agent }: { record: Run; agent: Agent | null 
       </div>
     </>
   );
+}
+
+/** Events do not say what a run cost, so this asks again once it has ended. */
+function useCost(record: Run, status: RunView["status"]): number | null {
+  const [cost, setCost] = useState(record.cost);
+  const ended = !isActive(status) && isActive(record.status);
+  useEffect(() => {
+    if (!ended) return;
+    void send<Run>("GET", `/executions/${record.id}`).then(
+      (run) => setCost(run.cost),
+      () => {},
+    );
+  }, [ended, record.id]);
+  return cost;
 }
 
 function Waiting() {

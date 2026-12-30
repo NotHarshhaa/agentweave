@@ -19,6 +19,23 @@ export async function setSession(token: string, expiresAt: string): Promise<void
   });
 }
 
+const PROJECT_COOKIE = "agentweave_project";
+
+/** The project that the user chose last. They may no longer have access to it. */
+export async function getChosenProject(): Promise<string | undefined> {
+  return (await cookies()).get(PROJECT_COOKIE)?.value;
+}
+
+export async function chooseProject(id: string): Promise<void> {
+  (await cookies()).set(PROJECT_COOKIE, id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: (await headers()).get("x-forwarded-proto") === "https",
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60,
+  });
+}
+
 export async function clearSession(): Promise<void> {
   (await cookies()).delete(COOKIE);
 }

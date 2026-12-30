@@ -18,6 +18,7 @@ import type {
 import { ApprovalClosedError, ApprovalNotFoundError, ExecutionNotFoundError } from "./errors.js";
 import type { ExecutionEvent, ExecutionRecord, ToolInvocationRecord } from "./execution.js";
 import { applyExecutionEvent, isTerminalStatus } from "./lifecycle.js";
+import { DEFAULT_PROJECT_ID } from "./organizations.js";
 import { DEFAULT_EXECUTION_LIMIT } from "./store.js";
 import type { ExecutionFilter, ExecutionStore, NewExecution, StalledExecution } from "./store.js";
 
@@ -60,6 +61,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
 
     const record: ExecutionRecord = {
       id,
+      projectId: DEFAULT_PROJECT_ID,
       agentId: agent.id,
       agentVersion: agentVersion ?? versions.length,
       agent,
@@ -71,6 +73,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
       durable,
       unattended,
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      cost: null,
       lastSequence: 0,
       currentStep: null,
       pendingApprovals: 0,

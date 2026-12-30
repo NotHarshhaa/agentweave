@@ -10,7 +10,7 @@ export default function NotFound() {
         <div className="flex flex-col items-center gap-4 py-24 text-center">
           <h2 className="font-semibold text-2xl tracking-tight">There is nothing here</h2>
           <p className="text-muted-foreground">
-            The agent or run may have been removed, or the link is wrong.
+            It may have been removed, belong to another project, or the link is wrong.
           </p>
           <Button asChild>
             <Link href="/runs">See all runs</Link>

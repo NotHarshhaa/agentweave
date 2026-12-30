@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { datasetSchema, defineAgent } from "@agentweave/agent-core";
 import type { DatasetInput } from "@agentweave/agent-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DatasetStore, EvaluationRunStore, PostgresExecutionStore } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const agent = defineAgent({
   id: "tested",
@@ -51,7 +53,7 @@ describe.each(targets)("evaluations on $name", ({ open, skip }) => {
     };
 
     it("stores datasets", async () => {
-      const datasets = new DatasetStore(database.db);
+      const datasets = new DatasetStore(database.db, "default");
       const definition = dataset("stored", [simple("a")]);
       expect(await datasets.create(definition, "Me")).toMatchObject({ definition });
       expect(await datasets.create(definition, "Me")).toBeNull();

@@ -2,15 +2,20 @@
 
 ## Unreleased
 
+- **Organizations and projects.** Every agent, workflow, run, conversation, memory and dataset belongs to a project, which only the members of its organization can use. What exists moves to the project `default`. The HTTP API picks the project with the header `X-AgentWeave-Project`.
+- **Cost tracking.** Admins enter what models cost, and every run then has a cost. Earlier calls without a price get one too. The dashboard has a Usage page.
+- **Budgets.** Organizations, projects and agents can be limited to an amount per day or month. Durable runs then stop with `budget_exhausted`.
+- **Tracing.** The dashboard shows the trace of a run. The worker sends traces to an OpenTelemetry collector if `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The new `packages/observability` does both.
+- **Audit log.** Changes made over HTTP, in the dashboard or with the command-line tools are recorded with who made them.
 - **Conversations.** An agent can be sent several messages, and is reminded of what was said before.
 - **Semantic memory.** Memories hold texts that agents search by meaning, and can add to after approval. The new `packages/memory` provides the tools. Google, OpenAI, Vercel AI Gateway and OpenAI-compatible endpoints can embed the texts.
 - **Datasets and evaluation.** Datasets hold questions and checks: words in the answer, tools that must or must not be called, and criteria that another model judges. Results are compared with an earlier test. `pnpm evaluate` does this in CI.
-- **User accounts.** People sign in to the dashboard, as members or admins. They join with links from `pnpm user invite` or the Team page. The dashboard no longer uses `AGENTWEAVE_API_KEY`.
+- **User accounts.** People sign in to the dashboard, as members or admins. They join with links from `pnpm user invite`, the Users page or the Organization page. The dashboard no longer uses `AGENTWEAVE_API_KEY`.
 - **Multi-agent workflows.** Workflows pass the answers of agents on to others, and run independent steps at the same time. A crashed worker does not stop them.
 - **Agent builder and playground.** Agents can be built in the dashboard or over HTTP. They have drafts, published versions and a playground.
 - **MCP servers.** Agents can use the tools of MCP servers with a Streamable HTTP endpoint. The new `packages/mcp` connects to them.
 - **Tool permissions and human approval.** A tool call can be allowed, forbidden, or wait for a person. Only durable runs can wait.
-- **Roles for API keys.** Existing keys have the role of a member. Create keys with `--admin` to manage users, keys and MCP servers.
+- **Roles for API keys.** Existing keys have the role of a member, in the project `default`. Create keys with `--project <id>` for another project, or with `--admin` to manage everything.
 - **Website.** The new `apps/web` presents the project, with a demo that replays recorded runs. The components it shares with the dashboard are in `packages/ui`.
 - **Dashboard.** The new `apps/dashboard` starts agents, shows their steps and tool calls live, and lists past runs. Start it with `pnpm dashboard`.
 - **Listing agents and executions.** The HTTP API has `GET /agents`, `GET /agents/:id` and `GET /executions`, which can be filtered by agent and status.
@@ -21,7 +26,7 @@
 - **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced.
 - **Cancelling stops the work.** A durable run that is cancelled, from any process, aborts its model call or its tool's `abortSignal` in about a second.
 - **Stuck runs are dealt with.** The worker starts executions whose application died before it could, and records `durable_run_lost` for those that the queue has lost.
-- Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have the new fields `durable` and `unattended`, and `listExecutions` can filter by the latter.
+- Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have the new fields `durable`, `unattended`, `projectId` and `cost`, and `listExecutions` can filter by the latter.
 - PostgreSQL databases need `pnpm db:migrate`, which adds several tables and columns, and the extension [pgvector](https://github.com/pgvector/pgvector). The image in `docker-compose.yml` includes it. On your own server, install it first. The migration needs a user who may create extensions.
 
 ## 0.1.0 — Foundation (2026-12-29)

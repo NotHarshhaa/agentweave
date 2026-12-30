@@ -1,6 +1,8 @@
 import type {
   AgentDefinition,
   ApprovalStatus,
+  AuditRecord,
+  BudgetInput,
   Dataset as DatasetDefinition,
   EvaluationCaseResult,
   EvaluationCounts,
@@ -12,9 +14,11 @@ import type {
   ExecutionStatus,
   JsonValue,
   MemoryInput,
+  ModelPrice,
   ModelReference,
   TokenUsage,
   ToolPermission,
+  UsageReport,
   UserRole,
   WorkflowDefinition,
   WorkflowRunStatus,
@@ -58,6 +62,8 @@ export interface RunSummary {
   input: ExecutionInput;
   error: ExecutionError | null;
   usage: TokenUsage;
+  /** In US dollars, or null if the model has no price. */
+  cost: number | null;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -152,9 +158,60 @@ export interface EvaluationRun extends EvaluationRunSummary {
   cases: EvaluationCaseResult[];
 }
 
+/** An organization that the user belongs to, with the projects in it. */
+export interface Membership {
+  id: string;
+  name: string;
+  role: UserRole;
+  projects: { id: string; name: string }[];
+}
+
 export interface Me {
   name: string;
   role: UserRole;
+  organizations: Membership[];
+}
+
+export const canManageSomething = (me: Me) => me.organizations.some(({ role }) => role === "admin");
+
+export interface Organization {
+  id: string;
+  name: string;
+  projects: { id: string; name: string; archivedAt: string | null }[];
+  members: { userId: string; name: string; email: string; role: UserRole }[];
+}
+
+export interface Budget extends BudgetInput {
+  id: string;
+  spent: number;
+}
+
+export interface Usage extends UsageReport {
+  /** Only for a project: the budgets that limit it. */
+  budgets?: Budget[];
+}
+
+export interface Prices {
+  prices: (ModelPrice & { updatedBy: string; updatedAt: string })[];
+  missing: { provider: string; modelId: string; calls: number }[];
+}
+
+export type AuditEvent = Omit<AuditRecord, "at"> & { at: string };
+
+export interface TraceSpan {
+  id: string;
+  parentId: string | null;
+  name: string;
+  kind: "run" | "model" | "tool" | "approval";
+  startedAt: string;
+  endedAt: string | null;
+  error: string | null;
+  attributes: Record<string, string | number | boolean | string[]>;
+}
+
+export interface Trace {
+  id: string;
+  spans: TraceSpan[];
 }
 
 export interface User {
@@ -170,6 +227,7 @@ export interface Invite {
   role: UserRole;
   /** Set if the link is for a new password. */
   userId: string | null;
+  organizationRole: UserRole | null;
   createdBy: string;
   expiresAt: string;
 }
@@ -178,6 +236,8 @@ export interface ApiKey {
   id: string;
   name: string;
   role: UserRole;
+  /** Null for admins' keys, which can use all projects. */
+  projectId: string | null;
   createdAt: string;
   revokedAt: string | null;
 }

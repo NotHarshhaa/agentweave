@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@agentweave/ui/components/table";
-import { formatDuration, formatNumber } from "@agentweave/ui/run/format";
+import { formatCost, formatDuration, formatNumber } from "@agentweave/ui/run/format";
 import { isActive } from "@/lib/types";
 import type { RunSummary } from "@/lib/types";
 
@@ -29,7 +29,7 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
     );
   }
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="@container overflow-hidden rounded-lg border">
       {runs.some((run) => isActive(run.status)) && <AutoRefresh />}
       <Table className="table-fixed">
         <TableHeader>
@@ -39,6 +39,7 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
             <TableHead className="hidden w-36 md:table-cell">Agent</TableHead>
             <TableHead className="hidden w-24 text-right md:table-cell">Duration</TableHead>
             <TableHead className="hidden w-24 text-right md:table-cell">Tokens</TableHead>
+            <TableHead className="hidden w-24 text-right @4xl:table-cell">Cost</TableHead>
             <TableHead className="hidden w-28 pr-4 text-right sm:table-cell">Started</TableHead>
           </TableRow>
         </TableHeader>
@@ -61,6 +62,9 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
               </TableCell>
               <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
                 {formatNumber(run.usage.totalTokens)}
+              </TableCell>
+              <TableCell className="hidden text-right text-muted-foreground tabular-nums @4xl:table-cell">
+                {formatCost(run.cost)}
               </TableCell>
               <TableCell className="hidden pr-4 text-right text-muted-foreground sm:table-cell">
                 <TimeAgo date={run.createdAt} />
