@@ -13,7 +13,10 @@ export async function forward(path: string, init: RequestInit): Promise<Response
     );
   }
   const headers = new Headers({ "cache-control": "no-store" });
-  const contentType = upstream.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
+  // The second tells proxies such as nginx not to hold back event streams.
+  for (const name of ["content-type", "x-accel-buffering"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   return new Response(upstream.body, { status: upstream.status, headers });
 }
