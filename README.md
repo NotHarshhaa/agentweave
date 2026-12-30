@@ -7,19 +7,19 @@
 
 # AgentWeave
 
-\<p align="center">   \<strong>Open-source AI Agent Engineering Platform\</strong> \</p>
+<p align="center"><strong>Open-source AI Agent Engineering Platform</strong></p>
 
-\<p align="center">   Build. Orchestrate. Evaluate. Observe. Deploy. \</p>
+<p align="center">Build. Orchestrate. Evaluate. Observe. Deploy.</p>
 
-\<p align="center">   An engineering platform for building, managing, orchestrating, and operating production-grade AI agents using Vercel AI SDK. \</p>
+<p align="center">An engineering platform for building, managing, orchestrating, and operating production-grade AI agents using Vercel AI SDK.</p>
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript](https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript)" alt="TypeScript" />
-&#x20; \<img src="[https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?logo=vercel](https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?logo=vercel)" alt="Vercel AI SDK" />
-&#x20; \<img src="[https://img.shields.io/badge/Framework-Next.js-black?logo=next.js](https://img.shields.io/badge/Framework-Next.js-black?logo=next.js)" alt="Next.js" />
-&#x20; \<img src="[https://img.shields.io/badge/License-MIT-green.svg](https://img.shields.io/badge/License-MIT-green.svg)" alt="MIT License" />
-&#x20; \<img src="[https://img.shields.io/badge/Status-Under%20Development-orange](https://img.shields.io/badge/Status-Under%20Development-orange)" alt="Under Development" />
-\</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?logo=vercel" alt="Vercel AI SDK" />
+  <img src="https://img.shields.io/badge/Framework-Next.js-black?logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Status-Under%20Development-orange" alt="Under Development" />
+</p>
 
 ---
 
@@ -96,135 +96,18 @@ To try the example without a database, leave `DATABASE_URL` empty. Its history i
 
 > The following capabilities represent the platform roadmap. Individual modules will become available progressively as development advances.
 
-### 1. Agent Engineering
-
-A unified environment for creating and managing AI agents.
-
-- Agent creation and configuration.
-- System instruction management.
-- Model and provider selection.
-- Tool registration and configuration.
-- Execution limits and policies.
-- Agent version management.
-- Reusable agent definitions.
-- Agent execution playground.
-
-### 2. Multi-Agent Orchestration
-
-Design and execute workflows involving multiple specialized agents.
-
-Supported orchestration patterns planned:
-
-- Sequential orchestration.
-- Parallel agent execution.
-- Supervisor-worker architecture.
-- Hierarchical agent systems.
-- Agent handoffs.
-- Conditional workflow execution.
-- Human-in-the-loop orchestration.
-
-### 3. Tool and MCP Integration
-
-Connect agents with external systems and capabilities.
-
-- Custom TypeScript tools.
-- MCP server integration.
-- Tool registry.
-- Tool schema validation.
-- Permission-controlled tool execution.
-- Tool execution history.
-- Integration configuration.
-- Tool approval policies.
-
-### 4. Memory and Context Engineering
-
-Provide agents with persistent context and retrieval capabilities.
-
-- Conversation history.
-- Short-term memory.
-- Long-term memory.
-- Semantic memory retrieval.
-- Vector search using pgvector.
-- Context summarization.
-- Conversation management.
-- Memory lifecycle management.
-
-### 5. Agent Runtime
-
-A modular execution environment built around Vercel AI SDK.
-
-- ToolLoopAgent execution.
-- WorkflowAgent integration.
-- Streaming responses.
-- Tool execution lifecycle.
-- Execution tracking.
-- Runtime configuration.
-- Error handling and retries.
-- Execution budgets and timeouts.
-
-### 6. Human-in-the-Loop
-
-Introduce human oversight into autonomous workflows.
-
-- Tool approval requests.
-- Execution pause and resume.
-- Approval and rejection.
-- Sensitive action policies.
-- Manual intervention.
-- Approval history.
-
-### 7. Agent Evaluation
-
-Evaluate agent behavior and system reliability.
-
-- Evaluation datasets.
-- Test case management.
-- Agent output evaluation.
-- Tool execution evaluation.
-- Trajectory evaluation.
-- Regression testing.
-- Benchmark comparisons.
-- Evaluation history.
-
-### 8. Agent Observability
-
-Understand how agents behave during execution.
-
-- Execution traces.
-- Agent step visualization.
-- Tool invocation tracking.
-- Execution latency.
-- Token consumption.
-- Model usage.
-- Cost tracking.
-- Error analysis.
-- OpenTelemetry integration.
-
-### 9. Security and Governance
-
-Build enterprise-oriented security controls.
-
-- Role-based access control.
-- Organization and project isolation.
-- API key management.
-- Secrets management.
-- Tool execution policies.
-- Audit logging.
-- Tenant-level resource boundaries.
-- Usage limits and budgets.
-
-### 10. Deployment and Operations
-
-Manage agent systems across different environments.
-
-- Agent configuration versioning.
-- Environment management.
-- Deployment workflows.
-- Docker support.
-- Kubernetes support.
-- Vercel deployment.
-- Execution worker scaling.
-- Configuration rollback.
+| # | Capability | Purpose | Includes |
+|---|---|---|---|
+| 1 | **Agent Engineering** | A unified environment for creating and managing AI agents | Agent creation and configuration, system instruction management, model and provider selection, tool registration and configuration, execution limits and policies, agent version management, reusable agent definitions, agent execution playground |
+| 2 | **Multi-Agent Orchestration** | Design and execute workflows involving multiple specialized agents | Sequential orchestration, parallel agent execution, supervisor-worker architecture, hierarchical agent systems, agent handoffs, conditional workflow execution, human-in-the-loop orchestration |
+| 3 | **Tool and MCP Integration** | Connect agents with external systems and capabilities | Custom TypeScript tools, MCP server integration, tool registry, tool schema validation, permission-controlled tool execution, tool execution history, integration configuration, tool approval policies |
+| 4 | **Memory and Context Engineering** | Provide agents with persistent context and retrieval capabilities | Conversation history, short-term memory, long-term memory, semantic memory retrieval, vector search using pgvector, context summarization, conversation management, memory lifecycle management |
+| 5 | **Agent Runtime** | A modular execution environment built around Vercel AI SDK | ToolLoopAgent execution, WorkflowAgent integration, streaming responses, tool execution lifecycle, execution tracking, runtime configuration, error handling and retries, execution budgets and timeouts |
+| 6 | **Human-in-the-Loop** | Introduce human oversight into autonomous workflows | Tool approval requests, execution pause and resume, approval and rejection, sensitive action policies, manual intervention, approval history |
+| 7 | **Agent Evaluation** | Evaluate agent behavior and system reliability | Evaluation datasets, test case management, agent output evaluation, tool execution evaluation, trajectory evaluation, regression testing, benchmark comparisons, evaluation history |
+| 8 | **Agent Observability** | Understand how agents behave during execution | Execution traces, agent step visualization, tool invocation tracking, execution latency, token consumption, model usage, cost tracking, error analysis, OpenTelemetry integration |
+| 9 | **Security and Governance** | Build enterprise-oriented security controls | Role-based access control, organization and project isolation, API key management, secrets management, tool execution policies, audit logging, tenant-level resource boundaries, usage limits and budgets |
+| 10 | **Deployment and Operations** | Manage agent systems across different environments | Agent configuration versioning, environment management, deployment workflows, Docker support, Kubernetes support, Vercel deployment, execution worker scaling, configuration rollback |
 
 ---
 
@@ -430,10 +313,10 @@ Special thanks to the maintainers and contributors of:
 
 ---
 
-\<p align="center">
-&#x20; \<strong>AgentWeave\</strong>
-&#x20; \<br/>
-&#x20; Engineering the next generation of agentic systems.
-&#x20; \<br/>\<br/>
-&#x20; \<sub>Built for developers. Designed for production. Open for everyone.\</sub>
-\</p>
+<p align="center">
+  <strong>AgentWeave</strong>
+  <br/>
+  Engineering the next generation of agentic systems.
+  <br/><br/>
+  <sub>Built for developers. Designed for production. Open for everyone.</sub>
+</p>
