@@ -3,6 +3,7 @@ export const sections = [
   { id: "demo", label: "Demo", text: "Real runs, step by step" },
   { id: "crash", label: "Crash test", text: "Kill a worker and see what happens" },
   { id: "workflows", label: "Workflows", text: "Agents that work together" },
+  { id: "capabilities", label: "Capabilities", text: "What is built, and what is planned" },
   { id: "features", label: "Features", text: "What works today" },
   { id: "architecture", label: "Architecture", text: "A map of the platform" },
   { id: "quick-start", label: "Quick start", text: "Run it on your machine" },
