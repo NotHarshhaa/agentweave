@@ -306,7 +306,6 @@ Special thanks to the maintainers and contributors of:
 - [Next.js](https://nextjs.org/)
 - [shadcn/ui](https://ui.shadcn.com/)
 - [Drizzle ORM](https://orm.drizzle.team/)
-- [BullMQ](https://bullmq.io/)
 - [OpenTelemetry](https://opentelemetry.io/)
 - [PostgreSQL](https://www.postgresql.org/)
 - [pgvector](https://github.com/pgvector/pgvector)
