@@ -2,4 +2,9 @@ dist
 .turbo
 pnpm-lock.yaml
 packages/database/migrations
+.next
+next-env.d.ts
+apps/dashboard/components/ui
+apps/dashboard/components/ai-elements
+apps/dashboard/hooks
 *.md

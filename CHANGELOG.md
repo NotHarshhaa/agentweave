@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Dashboard.** The new `apps/dashboard` starts agents, shows their steps and tool calls live, and lists past runs. Start it with `pnpm dashboard`.
+- **Listing agents and executions.** The HTTP API has `GET /agents`, `GET /agents/:id` and `GET /executions`, which can be filtered by agent and status.
 - **HTTP API.** The new `apps/api` starts agents, streams their events and cancels them. Streams can be continued after a lost connection. Callers need a key, made with `pnpm api-key create <name>`.
 - **One place for agents, tools and providers.** `packages/registries` replaces `apps/worker/registries.ts`, and both the API and the worker use it.
 - **Runs that survive a crash.** `DurableRuntime` hands executions to the new `apps/worker`, built on the Workflow SDK and PostgreSQL. If the worker dies, another one continues from the last saved step.

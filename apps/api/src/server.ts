@@ -24,6 +24,7 @@ const shutdown = new AbortController();
 
 const app = createApp({
   agents,
+  tools,
   store,
   runtime: new DurableRuntime({ store, providers, tools, startRun: queue.startRun }),
   verifyKey: async (key) => (await keys.verify(key)) !== null,

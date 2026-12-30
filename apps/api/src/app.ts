@@ -1,11 +1,14 @@
 import {
+  DEFAULT_EXECUTION_LIMIT,
   executionInputSchema,
   ExecutionNotFoundError,
+  executionStatusSchema,
   isTerminalStatus,
 } from "@agentweave/agent-core";
 import type { AgentDefinition, ExecutionRecord, ExecutionStore } from "@agentweave/agent-core";
 import { followExecution } from "@agentweave/agent-runtime";
 import type { DurableRuntime } from "@agentweave/agent-runtime";
+import type { ToolRegistry } from "@agentweave/tool-registry";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -19,6 +22,8 @@ const BASE = "/api/v1";
 export interface ApiOptions {
   /** The agents that callers may start. */
   agents: readonly AgentDefinition[];
+  /** Describes the agents' tools to callers. */
+  tools: Pick<ToolRegistry, "resolve">;
   store: ExecutionStore;
   runtime: Pick<DurableRuntime, "start" | "cancel">;
   verifyKey: (key: string) => Promise<boolean>;
@@ -32,10 +37,16 @@ const startSchema = z.strictObject({
   input: executionInputSchema,
   metadata: z.record(z.string(), z.json()).default({}),
 });
+const listSchema = z.strictObject({
+  agentId: z.string().optional(),
+  status: executionStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(DEFAULT_EXECUTION_LIMIT),
+});
 const sequenceSchema = z.string().regex(/^\d{1,9}$/);
 
 export function createApp({
   agents,
+  tools,
   store,
   runtime,
   verifyKey,
@@ -71,6 +82,17 @@ export function createApp({
     }),
   );
 
+  app.get(`${BASE}/agents`, (c) =>
+    c.json({ agents: agents.map((agent) => presentAgent(agent, tools)) }),
+  );
+
+  app.get(`${BASE}/agents/:id`, (c) => {
+    const agent = agentsById.get(c.req.param("id"));
+    return agent
+      ? c.json(presentAgent(agent, tools))
+      : fail(c, 404, "agent_not_found", "There is no such agent.");
+  });
+
   app.post(`${BASE}/agents/:id/executions`, async (c) => {
     const agent = agentsById.get(c.req.param("id"));
     if (!agent) return fail(c, 404, "agent_not_found", "There is no such agent.");
@@ -86,6 +108,18 @@ export function createApp({
     const url = `${BASE}/executions/${executionId}`;
     c.header("Location", url);
     return c.json({ executionId, status: "queued", streamUrl: `${url}/events` }, 202);
+  });
+
+  app.get(`${BASE}/executions`, async (c) => {
+    const query = listSchema.safeParse(c.req.query());
+    if (!query.success) return fail(c, 400, "invalid_request", z.prettifyError(query.error));
+    const { agentId, status, limit } = query.data;
+    const executions = await store.listExecutions({
+      limit,
+      ...(agentId !== undefined && { agentId }),
+      ...(status !== undefined && { status }),
+    });
+    return c.json({ executions: executions.map(presentSummary) });
   });
 
   app.get(`${BASE}/executions/:id`, async (c) => {
@@ -152,6 +186,28 @@ export function createApp({
   });
 
   return app;
+}
+
+/** Leaves out the instructions, because they may not be meant for callers. */
+function presentAgent(agent: AgentDefinition, tools: ApiOptions["tools"]) {
+  const { id, name, description, model, execution } = agent;
+  return {
+    id,
+    name,
+    description,
+    model,
+    tools: tools.resolve(agent.tools).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+    })),
+    limits: execution,
+  };
+}
+
+/** For lists: leaves out the output and metadata, which can be large. */
+function presentSummary(execution: ExecutionRecord) {
+  const { output: _output, metadata: _metadata, ...summary } = present(execution);
+  return summary;
 }
 
 /** Leaves out the agent's definition, because its instructions may not be meant for callers. */
