@@ -403,6 +403,8 @@ describe("checkAgents", () => {
     expect(() => check(agent)).not.toThrow();
     expect(() => check(agent, agent)).toThrow('Two agents have the id "assistant"');
     expect(() => check({ ...agent, tools: ["missing"] })).toThrow("missing");
+    // Those of memories and MCP servers can be added while the API runs.
+    expect(() => check({ ...agent, tools: ["memory__faq__search"] })).not.toThrow();
     expect(() => check({ ...agent, model: { provider: "nope", modelId: "x" } })).toThrow("nope");
   });
 });
