@@ -5,6 +5,7 @@ import { cn } from "@agentweave/ui/lib/utils";
 const styles: Record<ExecutionStatus, { label: string; dot: string }> = {
   queued: { label: "Queued", dot: "bg-amber-500" },
   running: { label: "Running", dot: "bg-blue-500 motion-safe:animate-pulse" },
+  waiting: { label: "Needs approval", dot: "bg-amber-500 motion-safe:animate-pulse" },
   completed: { label: "Completed", dot: "bg-emerald-500" },
   failed: { label: "Failed", dot: "bg-red-500" },
   cancelled: { label: "Cancelled", dot: "bg-neutral-400" },

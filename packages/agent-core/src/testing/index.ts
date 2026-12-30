@@ -10,6 +10,8 @@ import type {
   ToolWork,
 } from "../attempts.js";
 import {
+  ApprovalClosedError,
+  ApprovalNotFoundError,
   AttemptSupersededError,
   ExecutionEndedError,
   ExecutionNotFoundError,
@@ -143,6 +145,28 @@ export const executionStoreContract: StoreContractCase[] = [
       }
 
       assert.deepEqual(versions, [1, 1, 2, 3]);
+    },
+  },
+  {
+    name: "runs an earlier agent version again without adding one",
+    async run(store) {
+      const first = testAgent("First");
+      const second = { ...first, instructions: "Second" };
+      await createExecution(store, first);
+      await createExecution(store, second);
+      const create = (agent: AgentDefinition, agentVersion: number) =>
+        store.createExecution({
+          id: randomUUID(),
+          agent,
+          agentVersion,
+          input: { prompt: "Hi" },
+          metadata: {},
+        });
+
+      assert.equal((await create(first, 1)).agentVersion, 1);
+      await assert.rejects(create(first, 2));
+      await assert.rejects(create(first, 9));
+      assert.equal((await createExecution(store, second)).agentVersion, 2);
     },
   },
   {
@@ -586,15 +610,17 @@ export const executionStoreContract: StoreContractCase[] = [
       assert.equal((await store.getExecution(direct))?.durable, false);
       assert.deepEqual(await listed(Date.now() - 60_000), []);
       assert.deepEqual(await listed(Date.now() + 60_000), [
-        { id: queued, status: "queued" },
-        { id: running, status: "running" },
+        { id: queued, status: "queued", lastEvent: null },
+        { id: running, status: "running", lastEvent: "agent.step.started" },
       ]);
 
       // Only the latest event counts, however old the execution is.
       const attempt = await start(store, queued, modelWork(1));
       const timestamp = new Date(Date.now() + 120_000).toISOString();
       await store.appendToAttempt(attempt, [{ ...stepCompleted(1, "4"), timestamp }]);
-      assert.deepEqual(await listed(Date.now() + 60_000), [{ id: running, status: "running" }]);
+      assert.deepEqual(await listed(Date.now() + 60_000), [
+        { id: running, status: "running", lastEvent: "agent.step.started" },
+      ]);
     },
   },
   {
@@ -605,6 +631,93 @@ export const executionStoreContract: StoreContractCase[] = [
       await assert.rejects(store.startAttempt(id, modelWork(1)), ExecutionNotFoundError);
       await assert.rejects(store.appendToAttempt(attempt, []), ExecutionNotFoundError);
       await assert.rejects(store.finishExecution(id, completed), ExecutionNotFoundError);
+    },
+  },
+  {
+    name: "waits for a person to decide about each tool call",
+    async run(store) {
+      const { id } = await createExecution(store);
+      await start(store, id, modelWork(1));
+      const calls = ["call-1", "call-2"].map((toolCallId) => {
+        const { toolName, input } = toolWork(toolCallId);
+        return { toolCallId, toolName, input };
+      });
+      const [first, second] = await store.requestApprovals(id, 1, calls);
+      assert.ok(first && second);
+      assert.equal(first.status, "pending");
+      // Asking again, as after a crash, must not ask the person twice.
+      assert.equal((await store.requestApprovals(id, 1, calls)).length, 2);
+      assert.equal((await store.getExecution(id))?.status, "waiting");
+      assert.equal((await store.getExecution(id))?.pendingApprovals, 2);
+      await assert.rejects(store.startAttempt(id, toolWork()), InvalidExecutionTransitionError);
+
+      const approved = await store.decideApproval(first.id, { approved: true, decidedBy: "Ada" });
+      assert.equal(approved.status, "approved");
+      assert.equal(approved.decidedBy, "Ada");
+      assert.ok(approved.decidedAt);
+      assert.equal((await store.getExecution(id))?.status, "waiting");
+      await assert.rejects(
+        store.decideApproval(first.id, { approved: false }),
+        ApprovalClosedError,
+      );
+      await store.decideApproval(second.id, { approved: false, reason: "Too risky" });
+      assert.equal((await store.getExecution(id))?.status, "running");
+      const rejected = await store.getApproval(second.id);
+      assert.equal(rejected?.status, "rejected");
+      assert.equal(rejected.reason, "Too risky");
+
+      await start(store, id, toolWork());
+      assert.deepEqual(await history(store, id), [
+        "execution.started",
+        "agent.step.started",
+        "tool.approval.requested",
+        "tool.approval.requested",
+        "tool.approval.resolved",
+        "tool.approval.resolved",
+        "tool.call.started",
+      ]);
+    },
+  },
+  {
+    name: "accepts only one of two decisions made at the same time",
+    async run(store) {
+      const { id } = await createExecution(store);
+      await start(store, id, modelWork(1));
+      const { toolCallId, toolName, input } = toolWork();
+      const [approval] = await store.requestApprovals(id, 1, [{ toolCallId, toolName, input }]);
+      const results = await Promise.allSettled(
+        [true, false].map((approved) => store.decideApproval(approval!.id, { approved })),
+      );
+      assert.deepEqual(results.map(({ status }) => status).sort(), ["fulfilled", "rejected"]);
+      assert.equal((await store.getExecution(id))?.pendingApprovals, 0);
+    },
+  },
+  {
+    name: "closes approvals when the execution ends",
+    async run(store) {
+      const { id } = await createExecution(store);
+      await start(store, id, modelWork(1));
+      const { toolCallId, toolName, input } = toolWork();
+      const calls = [{ toolCallId, toolName, input }];
+      const [approval] = await store.requestApprovals(id, 1, calls);
+      assert.deepEqual(
+        (await store.listApprovals({ executionId: id, status: "pending" })).map((a) => a.id),
+        [approval!.id],
+      );
+      await store.finishExecution(id, {
+        type: "execution.cancelled",
+        data: { reason: "Stopped" },
+      });
+      assert.equal((await store.getApproval(approval!.id))?.status, "expired");
+      await assert.rejects(
+        store.decideApproval(approval!.id, { approved: true }),
+        ApprovalClosedError,
+      );
+      await assert.rejects(store.requestApprovals(id, 1, calls), ExecutionEndedError);
+      await assert.rejects(
+        store.decideApproval(randomUUID(), { approved: true }),
+        ApprovalNotFoundError,
+      );
     },
   },
 ];

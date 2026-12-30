@@ -4,10 +4,17 @@ import type { ModelMessage } from "ai";
 // This file runs inside the Workflow SDK's sandbox, where Node.js modules are missing. It may only
 // import types, and must do the same thing every time it is replayed.
 
+/** The token of the queue hook that belongs to an execution's run. */
+export function runToken(executionId: string): string {
+  return `execution:${executionId}`;
+}
+
 export interface DurableToolCall {
   toolCallId: string;
   toolName: string;
   input: JsonValue;
+  /** A person has to approve it first. */
+  needsApproval?: boolean;
 }
 
 export interface DurablePlan {
@@ -46,6 +53,9 @@ export type ToolStepResult =
   | StepEnded
   | StepFailed;
 
+/** `pending` means that a person still has to decide about some of the calls. */
+export type ApprovalStepResult = { status: "done"; pending: boolean } | StepEnded;
+
 /** The work of a run. Each call is saved by the Workflow SDK, and repeated if it is interrupted. */
 export interface DurableLoopSteps {
   /** Returns null if there is nothing to run. */
@@ -56,6 +66,12 @@ export interface DurableLoopSteps {
     messages: ModelMessage[],
     remainingMs: number,
   ): Promise<ModelStepResult>;
+  /** Asks a person about the calls, unless that has happened, and returns whether to wait. */
+  requestApprovals(
+    executionId: string,
+    step: number,
+    calls: DurableToolCall[],
+  ): Promise<ApprovalStepResult>;
   callTool(
     executionId: string,
     step: number,
@@ -65,11 +81,21 @@ export interface DurableLoopSteps {
   finish(executionId: string, outcome: TerminalEventDraft): Promise<void>;
 }
 
+/**
+ * Resolves the next time that somebody wakes the run. May do so without a reason, and at once if
+ * the run was woken before. Not one of the steps: the SDK saves the object that steps are called on.
+ */
+export type WaitUntilWoken = () => Promise<void>;
+
 /** Runs an agent to its end, one saved step at a time. The same loop serves every agent. */
-export async function runDurableLoop(executionId: string, steps: DurableLoopSteps): Promise<void> {
+export async function runDurableLoop(
+  executionId: string,
+  steps: DurableLoopSteps,
+  waitUntilWoken: WaitUntilWoken,
+): Promise<void> {
   let outcome: TerminalEventDraft | null;
   try {
-    outcome = await run(executionId, steps);
+    outcome = await run(executionId, steps, waitUntilWoken);
   } catch (error) {
     // A step kept failing, for example because the database could not be reached for minutes.
     const message = error instanceof Error ? error.message : String(error);
@@ -82,6 +108,7 @@ export async function runDurableLoop(executionId: string, steps: DurableLoopStep
 async function run(
   executionId: string,
   steps: DurableLoopSteps,
+  waitUntilWoken: WaitUntilWoken,
 ): Promise<TerminalEventDraft | null> {
   const plan = await steps.load(executionId);
   if (!plan) return null;
@@ -99,6 +126,16 @@ async function run(
 
     remainingMs -= reply.durationMs;
     if (remainingMs <= 0) return failed(timeoutError(plan.timeoutMs));
+
+    // Waiting for a person can take days, and does not count towards the time limit.
+    const asking = toolCalls.filter(({ needsApproval }) => needsApproval);
+    while (asking.length > 0) {
+      const approvals = await steps.requestApprovals(executionId, step, asking);
+      if (approvals.status === "ended") return null;
+      if (!approvals.pending) break;
+      await waitUntilWoken();
+    }
+
     const toolMs = remainingMs;
     const results = await Promise.all(
       toolCalls.map((call) => steps.callTool(executionId, step, call, toolMs)),

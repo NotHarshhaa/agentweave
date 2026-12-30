@@ -1,9 +1,22 @@
 "use client";
 
-import { ActivityIcon, BotIcon, MoonIcon, SparklesIcon, SunIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  BotIcon,
+  KeyRoundIcon,
+  MoonIcon,
+  PlugIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  SunIcon,
+  UserRoundIcon,
+  UsersIcon,
+  WorkflowIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
+import type { Me } from "@/lib/types";
 import { Logo } from "@agentweave/ui/components/logo";
 import {
   Sidebar,
@@ -21,13 +34,21 @@ import {
 const links = [
   { href: "/", label: "New run", icon: SparklesIcon },
   { href: "/agents", label: "Agents", icon: BotIcon },
+  { href: "/workflows", label: "Workflows", icon: WorkflowIcon },
   { href: "/runs", label: "Runs", icon: ActivityIcon },
+  { href: "/approvals", label: "Approvals", icon: ShieldCheckIcon },
+];
+const adminLinks = [
+  { href: "/mcp-servers", label: "MCP servers", icon: PlugIcon },
+  { href: "/team", label: "Team", icon: UsersIcon },
+  { href: "/api-keys", label: "API keys", icon: KeyRoundIcon },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ me }: { me: Me | null }) {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const { setOpenMobile } = useSidebar();
+  const shown = me?.role === "admin" ? [...links, ...adminLinks] : links;
 
   return (
     <Sidebar collapsible="icon">
@@ -47,8 +68,9 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {links.map(({ href, label, icon: Icon }) => {
-                const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+              {shown.map(({ href, label, icon: Icon }) => {
+                const active =
+                  href === "/" ? pathname === "/" : `${pathname}/`.startsWith(`${href}/`);
                 return (
                   <SidebarMenuItem key={href}>
                     <SidebarMenuButton asChild isActive={active} tooltip={label}>
@@ -80,6 +102,20 @@ export function AppSidebar() {
               <span>Switch theme</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {me && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === "/account"}
+                tooltip={`Signed in as ${me.name}`}
+              >
+                <Link href="/account" onClick={() => setOpenMobile(false)}>
+                  <UserRoundIcon />
+                  <span>{me.name}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>

@@ -1,5 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 import type { AgentDefinition } from "./agent.js";
+import { approvalFromEvent, approvalResolved, decisionFields, planApprovals } from "./approvals.js";
+import type {
+  ApprovalCall,
+  ApprovalDecision,
+  ApprovalFilter,
+  ApprovalRecord,
+} from "./approvals.js";
 import { assertAttemptMayAppend, numberEvents, planAttempt } from "./attempts.js";
 import type {
   Attempt,
@@ -8,7 +15,7 @@ import type {
   AttemptWork,
   TerminalEventDraft,
 } from "./attempts.js";
-import { ExecutionNotFoundError } from "./errors.js";
+import { ApprovalClosedError, ApprovalNotFoundError, ExecutionNotFoundError } from "./errors.js";
 import type { ExecutionEvent, ExecutionRecord, ToolInvocationRecord } from "./execution.js";
 import { applyExecutionEvent, isTerminalStatus } from "./lifecycle.js";
 import { DEFAULT_EXECUTION_LIMIT } from "./store.js";
@@ -18,6 +25,7 @@ interface Entry {
   record: ExecutionRecord;
   events: ExecutionEvent[];
   tools: ToolInvocationRecord[];
+  approvals: ApprovalRecord[];
 }
 
 /** Keeps executions in process memory. For tests and local experiments: history is lost on exit. */
@@ -31,15 +39,28 @@ export class InMemoryExecutionStore implements ExecutionStore {
     if (this.#entries.has(execution.id)) {
       throw new Error(`Execution "${execution.id}" already exists.`);
     }
-    const { id, agent, input, metadata, durable = false } = structuredClone(execution);
+    const {
+      id,
+      agent,
+      agentVersion,
+      input,
+      metadata,
+      durable = false,
+    } = structuredClone(execution);
     const versions = this.#versions.get(agent.id) ?? [];
-    if (!isDeepStrictEqual(versions.at(-1), agent)) versions.push(agent);
+    if (agentVersion !== undefined) {
+      if (!isDeepStrictEqual(versions[agentVersion - 1], agent)) {
+        throw new Error(`Version ${agentVersion} of agent "${agent.id}" is not this definition.`);
+      }
+    } else if (!isDeepStrictEqual(versions.at(-1), agent)) {
+      versions.push(agent);
+    }
     this.#versions.set(agent.id, versions);
 
     const record: ExecutionRecord = {
       id,
       agentId: agent.id,
-      agentVersion: versions.length,
+      agentVersion: agentVersion ?? versions.length,
       agent,
       status: "queued",
       input,
@@ -50,11 +71,12 @@ export class InMemoryExecutionStore implements ExecutionStore {
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       lastSequence: 0,
       currentStep: null,
+      pendingApprovals: 0,
       createdAt: new Date(),
       startedAt: null,
       completedAt: null,
     };
-    this.#entries.set(id, { record, events: [], tools: [] });
+    this.#entries.set(id, { record, events: [], tools: [], approvals: [] });
     return structuredClone(record);
   }
 
@@ -90,6 +112,58 @@ export class InMemoryExecutionStore implements ExecutionStore {
     return structuredClone(events);
   }
 
+  async requestApprovals(
+    executionId: string,
+    step: number,
+    calls: readonly ApprovalCall[],
+  ): Promise<ApprovalRecord[]> {
+    const entry = this.#entry(executionId);
+    const ofStep = () => entry.approvals.filter((approval) => approval.step === step);
+    const drafts = planApprovals(entry.record, step, structuredClone(calls), ofStep());
+    const timestamp = new Date().toISOString();
+    append(
+      entry,
+      numberEvents(
+        entry.record,
+        drafts.map((draft) => ({ ...draft, timestamp })),
+      ),
+    );
+    return structuredClone(ofStep());
+  }
+
+  async decideApproval(approvalId: string, decision: ApprovalDecision): Promise<ApprovalRecord> {
+    const approval = this.#approvals().find(({ id }) => id === approvalId);
+    if (!approval) throw new ApprovalNotFoundError(approvalId);
+    if (approval.status !== "pending") throw new ApprovalClosedError(approvalId, approval.status);
+    const entry = this.#entry(approval.executionId);
+    const timestamp = new Date().toISOString();
+    append(
+      entry,
+      numberEvents(entry.record, [{ ...approvalResolved(approval, decision), timestamp }]),
+    );
+    return structuredClone(approval);
+  }
+
+  async getApproval(approvalId: string): Promise<ApprovalRecord | null> {
+    return structuredClone(this.#approvals().find(({ id }) => id === approvalId) ?? null);
+  }
+
+  async listApprovals({
+    executionId,
+    status,
+    limit = DEFAULT_EXECUTION_LIMIT,
+  }: ApprovalFilter = {}): Promise<ApprovalRecord[]> {
+    const approvals = this.#approvals()
+      .filter(
+        (approval) =>
+          (executionId === undefined || approval.executionId === executionId) &&
+          (status === undefined || approval.status === status),
+      )
+      .sort((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime())
+      .slice(0, limit);
+    return structuredClone(approvals);
+  }
+
   async finishExecution(
     executionId: string,
     outcome: TerminalEventDraft,
@@ -121,14 +195,19 @@ export class InMemoryExecutionStore implements ExecutionStore {
 
   async listStalledExecutions(since: Date): Promise<StalledExecution[]> {
     return [...this.#entries.values()]
-      .filter(({ record }) => record.durable && !isTerminalStatus(record.status))
+      .filter(({ record }) => record.durable && ["queued", "running"].includes(record.status))
       .map(({ record: { id, status, createdAt }, events }) => {
         const last = events.at(-1);
-        return { id, status, lastNews: last ? new Date(last.timestamp) : createdAt };
+        return {
+          id,
+          status,
+          lastEvent: last?.type ?? null,
+          lastNews: last ? new Date(last.timestamp) : createdAt,
+        };
       })
       .filter(({ lastNews }) => lastNews < since)
       .sort((a, b) => a.lastNews.getTime() - b.lastNews.getTime())
-      .map(({ id, status }) => ({ id, status }));
+      .map(({ id, status, lastEvent }) => ({ id, status, lastEvent }));
   }
 
   async listEvents(
@@ -141,6 +220,10 @@ export class InMemoryExecutionStore implements ExecutionStore {
 
   async listToolInvocations(executionId: string): Promise<ToolInvocationRecord[]> {
     return structuredClone(this.#entries.get(executionId)?.tools ?? []);
+  }
+
+  #approvals(): ApprovalRecord[] {
+    return [...this.#entries.values()].flatMap(({ approvals }) => approvals);
   }
 
   #entry(executionId: string): Entry {
@@ -157,6 +240,7 @@ function append(entry: Entry, events: readonly ExecutionEvent[]): ExecutionRecor
   for (const event of structuredClone(events)) {
     entry.events.push(event);
     applyToolEvent(entry.tools, event);
+    applyApprovalEvent(entry.approvals, event);
   }
   if (isTerminalStatus(record.status)) {
     for (const tool of entry.tools) {
@@ -164,8 +248,20 @@ function append(entry: Entry, events: readonly ExecutionEvent[]): ExecutionRecor
       tool.status = "interrupted";
       tool.completedAt = record.completedAt;
     }
+    for (const approval of entry.approvals) {
+      if (approval.status !== "pending") continue;
+      approval.status = "expired";
+      approval.decidedAt = record.completedAt;
+    }
   }
   return record;
+}
+
+function applyApprovalEvent(approvals: ApprovalRecord[], event: ExecutionEvent): void {
+  if (event.type === "tool.approval.requested") approvals.push(approvalFromEvent(event));
+  if (event.type !== "tool.approval.resolved") return;
+  const approval = approvals.find(({ id }) => id === event.data.approvalId);
+  if (approval) Object.assign(approval, decisionFields(event));
 }
 
 function findInvocation({ tools }: Entry, work: AttemptWork): ToolInvocationRecord | null {

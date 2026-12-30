@@ -13,7 +13,7 @@ import type {
   ExecutionStore,
 } from "@agentweave/agent-core";
 import type { ModelProviderRegistry } from "@agentweave/providers";
-import { ToolRegistry } from "@agentweave/tool-registry";
+import { toolPermission, ToolRegistry } from "@agentweave/tool-registry";
 import { isStepCount, ToolLoopAgent } from "ai";
 import type { LanguageModel, TextStreamPart, ToolSet } from "ai";
 import { EventLog } from "../execution/event-log.js";
@@ -35,6 +35,15 @@ export interface ToolLoopRuntimeOptions {
 export class ExecutionNotActiveError extends AgentWeaveError {
   constructor(executionId: string) {
     super("execution_not_active", `Execution "${executionId}" is not running in this runtime.`);
+  }
+}
+
+export class ApprovalUnsupportedError extends AgentWeaveError {
+  constructor(toolName: string) {
+    super(
+      "approval_unsupported",
+      `Calls of "${toolName}" need a person's approval, which only durable runs can wait for.`,
+    );
   }
 }
 
@@ -87,11 +96,17 @@ export class ToolLoopRuntime implements AgentRuntime {
     const input = executionInputSchema.parse(request.input);
     const executionId = randomUUID();
     const model = this.#providers.resolve(agent.model);
-    const tools = toAiSdkTools(this.#tools.resolve(agent.tools), executionId);
+    const allowed = this.#tools
+      .resolve(agent.tools)
+      .filter((tool) => toolPermission(agent, tool) !== "deny");
+    const asking = allowed.find((tool) => toolPermission(agent, tool) === "ask");
+    if (asking) throw new ApprovalUnsupportedError(asking.name);
+    const tools = toAiSdkTools(allowed, executionId);
 
     const record = await this.#store.createExecution({
       id: executionId,
       agent,
+      ...(request.agentVersion !== undefined && { agentVersion: request.agentVersion }),
       input,
       metadata: request.metadata ?? {},
     });

@@ -3,7 +3,8 @@ import type { ExecutionEvent, ExecutionRecord, ExecutionStatus } from "./executi
 
 const transitions: Record<ExecutionStatus, readonly ExecutionStatus[]> = {
   queued: ["running", "failed", "cancelled"],
-  running: ["completed", "failed", "cancelled"],
+  running: ["waiting", "completed", "failed", "cancelled"],
+  waiting: ["waiting", "running", "failed", "cancelled"],
   completed: [],
   failed: [],
   cancelled: [],
@@ -57,6 +58,20 @@ export function applyExecutionEvent(
     case "agent.step.started": {
       const { step, attempt = 1 } = event.data;
       return { ...next, currentStep: { step, attempt } };
+    }
+    case "tool.approval.requested":
+      return {
+        ...next,
+        status: transition(execution, "waiting"),
+        pendingApprovals: execution.pendingApprovals + 1,
+      };
+    case "tool.approval.resolved": {
+      const pendingApprovals = execution.pendingApprovals - 1;
+      return {
+        ...next,
+        status: transition(execution, pendingApprovals > 0 ? "waiting" : "running"),
+        pendingApprovals,
+      };
     }
     case "agent.step.completed": {
       const { usage } = event.data;

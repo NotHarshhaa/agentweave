@@ -13,8 +13,15 @@ export class DuplicateToolError extends AgentWeaveError {
   }
 }
 
+/** Finds tools by name. The tools may come from a database or another service. */
+export interface ToolSource {
+  /** Returns the named tools in that order, or rejects with `UnknownToolError`. */
+  resolve(names: readonly string[]): AgentTool[] | Promise<AgentTool[]>;
+  list(): AgentTool[] | Promise<AgentTool[]>;
+}
+
 /** Holds the tools that agents may refer to by name. */
-export class ToolRegistry {
+export class ToolRegistry implements ToolSource {
   readonly #tools = new Map<string, AgentTool>();
 
   /** Throws on a duplicate name, so one tool cannot silently replace another. */

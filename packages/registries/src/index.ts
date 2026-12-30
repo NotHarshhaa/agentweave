@@ -11,7 +11,7 @@ export const providers = createDefaultProviderRegistry();
 
 export const tools = new ToolRegistry().register(calculatorTool);
 
-/** The agents that the HTTP API can start. Its callers choose one by id, and cannot change it. */
+/** Agents that are part of the code. They cannot be changed in the dashboard, unlike those built there. */
 export const agents: AgentDefinition[] = [
   defineAgent({
     id: "assistant",

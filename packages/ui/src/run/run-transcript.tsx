@@ -29,11 +29,19 @@ interface RunTranscriptProps {
   /** Replaces the usual progress message, for example while the run is still loading. */
   progress?: ReactNode;
   children?: ReactNode;
+  /** Shows a tool call that waits for approval, with the means to decide. */
+  renderApproval?: (tool: ToolCallView) => ReactNode;
 }
 
 /** The prompt, then everything the agent has written and every tool it has called. */
-export function RunTranscript({ prompt, run, progress, children }: RunTranscriptProps) {
-  const active = run.status === "queued" || run.status === "running";
+export function RunTranscript({
+  prompt,
+  run,
+  progress,
+  children,
+  renderApproval,
+}: RunTranscriptProps) {
+  const active = ["queued", "running", "waiting"].includes(run.status);
   return (
     <Conversation>
       <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-8 md:px-6">
@@ -41,7 +49,12 @@ export function RunTranscript({ prompt, run, progress, children }: RunTranscript
           <MessageContent className="whitespace-pre-wrap break-words">{prompt}</MessageContent>
         </Message>
         {run.steps.map((step) => (
-          <Step key={step.step} step={step} streaming={active && !step.completedAt} />
+          <Step
+            key={step.step}
+            step={step}
+            streaming={active && !step.completedAt}
+            renderApproval={renderApproval}
+          />
         ))}
         {progress ?? <Progress run={run} />}
         {children}
@@ -57,7 +70,15 @@ export function RunTranscript({ prompt, run, progress, children }: RunTranscript
   );
 }
 
-function Step({ step, streaming }: { step: StepView; streaming: boolean }) {
+function Step({
+  step,
+  streaming,
+  renderApproval,
+}: {
+  step: StepView;
+  streaming: boolean;
+  renderApproval: RunTranscriptProps["renderApproval"];
+}) {
   if (!step.text && step.tools.length === 0) return null;
   return (
     <Message from="assistant" className="max-w-full">
@@ -69,7 +90,10 @@ function Step({ step, streaming }: { step: StepView; streaming: boolean }) {
         )}
         {step.text && <MessageResponse isAnimating={streaming}>{step.text}</MessageResponse>}
         {step.tools.map((tool) => (
-          <ToolCall key={tool.id} tool={tool} />
+          <div key={tool.id} className="flex flex-col gap-2">
+            <ToolCall tool={tool} />
+            {tool.status === "waiting" && renderApproval?.(tool)}
+          </div>
         ))}
       </MessageContent>
     </Message>
@@ -77,6 +101,7 @@ function Step({ step, streaming }: { step: StepView; streaming: boolean }) {
 }
 
 const toolStates = {
+  waiting: "approval-requested",
   running: "input-available",
   completed: "output-available",
   failed: "output-error",
@@ -87,8 +112,10 @@ function ToolCall({ tool }: { tool: ToolCallView }) {
   const error =
     tool.status === "interrupted" ? "The run ended before this tool returned." : tool.error;
   return (
-    <Tool className="mb-0" defaultOpen={false}>
+    <Tool className="mb-0" defaultOpen={tool.status === "waiting"}>
       <ToolHeader
+        // Long names must not push the status out of narrow places.
+        className="text-left [&>div>span:first-of-type]:break-all [&>div]:min-w-0 [&>div]:flex-wrap"
         type="dynamic-tool"
         toolName={tool.name}
         title={tool.status === "interrupted" ? `${tool.name} (interrupted)` : tool.name}
@@ -96,6 +123,12 @@ function ToolCall({ tool }: { tool: ToolCallView }) {
       />
       <ToolContent>
         <ToolInput input={tool.input} />
+        {tool.approval?.approved !== undefined && (
+          <p className="px-4 text-muted-foreground text-xs">
+            {tool.approval.approved ? "Approved" : "Rejected"}
+            {tool.approval.decidedBy && ` by ${tool.approval.decidedBy}`}
+          </p>
+        )}
         <ToolOutput
           // The component hides falsy results such as 0, so primitives are passed as text.
           output={typeof tool.output === "object" ? tool.output : toText(tool.output)}

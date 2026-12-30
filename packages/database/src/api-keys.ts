@@ -1,13 +1,16 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import type { UserRole } from "@agentweave/agent-core";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { apiKeys } from "./schema.js";
+import { createToken, hashToken } from "./tokens.js";
 import { isUuid } from "./uuid.js";
 
 export interface ApiKeyRecord {
   id: string;
   /** Says who or what uses the key. */
   name: string;
+  role: UserRole;
   createdAt: Date;
   revokedAt: Date | null;
 }
@@ -15,6 +18,7 @@ export interface ApiKeyRecord {
 const columns = {
   id: apiKeys.id,
   name: apiKeys.name,
+  role: apiKeys.role,
   createdAt: apiKeys.createdAt,
   revokedAt: apiKeys.revokedAt,
 };
@@ -28,11 +32,11 @@ export class ApiKeyStore {
   }
 
   /** The returned `key` is not available again. */
-  async create(name: string): Promise<ApiKeyRecord & { key: string }> {
-    const key = `aw_${randomBytes(32).toString("base64url")}`;
+  async create(name: string, role: UserRole = "member"): Promise<ApiKeyRecord & { key: string }> {
+    const key = createToken("aw");
     const [record] = await this.#db
       .insert(apiKeys)
-      .values({ id: randomUUID(), name, keyHash: hash(key) })
+      .values({ id: randomUUID(), name, role, keyHash: hashToken(key) })
       .returning(columns);
     return { ...record!, key };
   }
@@ -42,7 +46,7 @@ export class ApiKeyStore {
     const [record] = await this.#db
       .select(columns)
       .from(apiKeys)
-      .where(and(eq(apiKeys.keyHash, hash(key)), isNull(apiKeys.revokedAt)));
+      .where(and(eq(apiKeys.keyHash, hashToken(key)), isNull(apiKeys.revokedAt)));
     return record ?? null;
   }
 
@@ -61,9 +65,4 @@ export class ApiKeyStore {
       .returning({ id: apiKeys.id });
     return revoked.length > 0;
   }
-}
-
-/** A fast hash is enough, because keys are random and far too long to guess. */
-function hash(key: string): string {
-  return createHash("sha256").update(key).digest("hex");
 }

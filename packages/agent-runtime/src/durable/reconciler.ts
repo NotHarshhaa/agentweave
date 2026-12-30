@@ -4,6 +4,8 @@ import type { ExecutionStore, StalledExecution } from "@agentweave/agent-core";
 export interface RunQueue {
   /** Doing this again for the same execution must not start a second run. */
   startRun: (executionId: string) => Promise<void>;
+  /** Makes a run that waits look again at what it waits for. Doing so for no reason is harmless. */
+  wakeRun: (executionId: string) => Promise<void>;
   /** "missing" means that the queue knows nothing about the execution. */
   getRunState: (executionId: string) => Promise<"active" | "ended" | "missing">;
 }
@@ -11,6 +13,8 @@ export interface RunQueue {
 export interface ReconcilerOptions {
   store: ExecutionStore;
   queue: RunQueue;
+  /** Moves on workflow runs. See `WorkflowRuntime.advanceAll`. */
+  advanceWorkflows?: () => Promise<void>;
   /** How often to look, and how long an execution must have been silent. Defaults to a minute. */
   intervalMs?: number;
   onError: (error: unknown) => void;
@@ -23,6 +27,7 @@ export interface ReconcilerOptions {
 export async function reconcile({
   store,
   queue,
+  advanceWorkflows,
   intervalMs = 60_000,
   onError,
 }: ReconcilerOptions): Promise<void> {
@@ -35,19 +40,25 @@ export async function reconcile({
       onError(error);
     }
   }
+  // Last, because one of the executions above may have been a step.
+  await advanceWorkflows?.();
 }
 
 async function settle(
   store: ExecutionStore,
   queue: RunQueue,
-  { id, status }: StalledExecution,
+  { id, status, lastEvent }: StalledExecution,
 ): Promise<void> {
   // The application may have died before it started the run.
   if (status === "queued") await queue.startRun(id);
 
   const state = await queue.getRunState(id);
-  // The queue recovers active runs itself, which can take longer than our interval.
-  if (state === "active") return;
+  if (state === "active") {
+    // Somebody decided, but the run was not told. Otherwise the queue recovers active runs itself,
+    // which can take longer than our interval.
+    if (lastEvent === "tool.approval.resolved") await queue.wakeRun(id);
+    return;
+  }
   // A run that was only just accepted may not be visible yet.
   if (state === "missing" && status === "queued") return;
   // A run records how the execution ended before it ends itself, so this one never will. If it did

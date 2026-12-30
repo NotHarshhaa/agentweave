@@ -1,8 +1,8 @@
 import type { TerminalEventDraft } from "@agentweave/agent-core";
-import { runDurableLoop } from "@agentweave/agent-runtime/durable-loop";
+import { runDurableLoop, runToken } from "@agentweave/agent-runtime/durable-loop";
 import type { DurableLoopSteps } from "@agentweave/agent-runtime/durable-loop";
-import { RetryableError } from "workflow";
-import { getDurableSteps } from "../durable-steps";
+import { createHook, RetryableError } from "workflow";
+import { getWorkerServices } from "../worker-services";
 
 /**
  * Runs any agent. Agents are data, so new ones need no new workflow and no rebuild. The path of
@@ -10,37 +10,57 @@ import { getDurableSteps } from "../durable-steps";
  */
 export async function runAgent(executionId: string): Promise<void> {
   "use workflow";
-  await runDurableLoop(executionId, { load, callModel, callTool, finish });
+  // The run was started with this hook, so nobody can wake it too early.
+  const hook = createHook({ token: runToken(executionId) });
+  const waitUntilWoken = async () => {
+    await hook;
+  };
+  const steps = { load, callModel, requestApprovals, callTool, finish };
+  await runDurableLoop(executionId, steps, waitUntilWoken);
+  await advanceWorkflow(executionId);
 }
 
 // The SDK saves what each step returns. If the process dies first, it runs the step again.
 
 async function load(...args: Parameters<DurableLoopSteps["load"]>) {
   "use step";
-  return retryLater(() => getDurableSteps().load(...args));
+  return retryLater(() => getWorkerServices().steps.load(...args));
 }
 
 async function callModel(...args: Parameters<DurableLoopSteps["callModel"]>) {
   "use step";
-  return retryLater(() => getDurableSteps().callModel(...args));
+  return retryLater(() => getWorkerServices().steps.callModel(...args));
+}
+
+async function requestApprovals(...args: Parameters<DurableLoopSteps["requestApprovals"]>) {
+  "use step";
+  return retryLater(() => getWorkerServices().steps.requestApprovals(...args));
 }
 
 async function callTool(...args: Parameters<DurableLoopSteps["callTool"]>) {
   "use step";
-  return retryLater(() => getDurableSteps().callTool(...args));
+  return retryLater(() => getWorkerServices().steps.callTool(...args));
 }
 
 async function finish(executionId: string, outcome: TerminalEventDraft) {
   "use step";
-  await retryLater(() => getDurableSteps().finish(executionId, outcome));
+  await retryLater(() => getWorkerServices().steps.finish(executionId, outcome));
+}
+
+/** Starts what comes next if the execution was a step of a workflow. */
+async function advanceWorkflow(executionId: string) {
+  "use step";
+  await retryLater(() => getWorkerServices().workflows.advanceAfter(executionId));
 }
 
 // DurableSteps limits interruptions itself. These retries are for when the database is away, and
 // together wait for at least 5 minutes.
 load.maxRetries = 60;
 callModel.maxRetries = 60;
+requestApprovals.maxRetries = 60;
 callTool.maxRetries = 60;
 finish.maxRetries = 60;
+advanceWorkflow.maxRetries = 60;
 
 async function retryLater<T>(work: () => Promise<T>): Promise<T> {
   try {

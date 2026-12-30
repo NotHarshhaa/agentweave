@@ -3,8 +3,6 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
-import { SidebarInset, SidebarProvider } from "@agentweave/ui/components/sidebar";
 import { Toaster } from "@agentweave/ui/components/sonner";
 import { TooltipProvider } from "@agentweave/ui/components/tooltip";
 import "@agentweave/ui/globals.css";
@@ -32,10 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           disableTransitionOnChange
         >
           <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar />
-              <SidebarInset className="h-svh min-w-0 overflow-hidden">{children}</SidebarInset>
-            </SidebarProvider>
+            {children}
             <Toaster />
           </TooltipProvider>
         </ThemeProvider>

@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -21,7 +25,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
-    "api-key": "node --env-file-if-exists=../../.env dist/cli/api-key.js"
+    "api-key": "node --env-file-if-exists=../../.env dist/cli/api-key.js",
+    "user": "node --env-file-if-exists=../../.env dist/cli/user.js"
   },
   "dependencies": {
     "@agentweave/agent-core": "workspace:*",

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **User accounts.** People sign in to the dashboard, as members or admins. They join with links from `pnpm user invite` or the Team page. The dashboard no longer uses `AGENTWEAVE_API_KEY`.
+- **Multi-agent workflows.** Workflows pass the answers of agents on to others, and run independent steps at the same time. A crashed worker does not stop them.
+- **Agent builder and playground.** Agents can be built in the dashboard or over HTTP. They have drafts, published versions and a playground.
+- **MCP servers.** Agents can use the tools of MCP servers with a Streamable HTTP endpoint. The new `packages/mcp` connects to them.
+- **Tool permissions and human approval.** A tool call can be allowed, forbidden, or wait for a person. Only durable runs can wait.
+- **Roles for API keys.** Existing keys have the role of a member. Create keys with `--admin` to manage users, keys and MCP servers.
 - **Website.** The new `apps/web` presents the project, with a demo that replays recorded runs. The components it shares with the dashboard are in `packages/ui`.
 - **Dashboard.** The new `apps/dashboard` starts agents, shows their steps and tool calls live, and lists past runs. Start it with `pnpm dashboard`.
 - **Listing agents and executions.** The HTTP API has `GET /agents`, `GET /agents/:id` and `GET /executions`, which can be filtered by agent and status.
@@ -12,8 +18,8 @@
 - **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced.
 - **Cancelling stops the work.** A durable run that is cancelled, from any process, aborts its model call or its tool's `abortSignal` in about a second.
 - **Stuck runs are dealt with.** The worker starts executions whose application died before it could, and records `durable_run_lost` for those that the queue has lost.
-- Custom `ExecutionStore` implementations need four new methods: `startAttempt`, `appendToAttempt`, `finishExecution` and `listStalledExecutions`. Execution records have a new `durable` field.
-- PostgreSQL databases need `pnpm db:migrate`, which adds three columns and a table.
+- Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have a new `durable` field.
+- PostgreSQL databases need `pnpm db:migrate`, which adds several tables and columns.
 
 ## 0.1.0 — Foundation (2026-12-29)
 

@@ -1,39 +1,92 @@
 import "server-only";
-import type { Agent, Run, RunSummary } from "./types";
+import { redirect } from "next/navigation";
+import { getSessionToken } from "./session";
+import type {
+  Agent,
+  AgentVersion,
+  ApiKey,
+  Approval,
+  Invite,
+  ManagedAgent,
+  McpServer,
+  Me,
+  Run,
+  RunSummary,
+  ToolSummary,
+  User,
+  Workflow,
+  WorkflowRun,
+} from "./types";
 
 const BASE_URL = (process.env.AGENTWEAVE_API_URL || "http://127.0.0.1:3000").replace(/\/+$/, "");
 
 /** Why the API could not answer, so that pages can say how to fix it. */
-export type ApiProblem = "no_key" | "bad_key" | "unreachable" | "not_found" | "failed";
+export type ApiProblem = "unreachable" | "forbidden" | "not_found" | "failed";
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: ApiProblem };
 
-/** Calls the HTTP API with the dashboard's key, which never reaches the browser. */
-export function callApi(path: string, init: RequestInit = {}): Promise<Response> {
+/** Calls the HTTP API for the user who is signed in. */
+export async function callApi(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("authorization", `Bearer ${process.env.AGENTWEAVE_API_KEY ?? ""}`);
+  const token = await getSessionToken();
+  if (token) headers.set("authorization", `Bearer ${token}`);
   return fetch(`${BASE_URL}/api/v1${path}`, { cache: "no-store", ...init, headers });
 }
 
 async function get<T>(path: string): Promise<ApiResult<T>> {
-  if (!process.env.AGENTWEAVE_API_KEY) return { ok: false, problem: "no_key" };
   let response: Response;
   try {
     response = await callApi(path, { signal: AbortSignal.timeout(10_000) });
   } catch {
     return { ok: false, problem: "unreachable" };
   }
-  if (response.status === 401) return { ok: false, problem: "bad_key" };
+  if (response.status === 401) redirect("/sign-in");
+  if (response.status === 403) return { ok: false, problem: "forbidden" };
   if (response.status === 404) return { ok: false, problem: "not_found" };
   if (!response.ok) return { ok: false, problem: "failed" };
   return { ok: true, data: (await response.json()) as T };
 }
 
+export const getMe = () => get<Me>("/me");
+
+export const getUsers = () => get<{ users: User[] }>("/users");
+
+export const getInvites = () => get<{ invites: Invite[] }>("/invites");
+
+export const getApiKeys = () => get<{ keys: ApiKey[] }>("/api-keys");
+
 export const getAgents = () => get<{ agents: Agent[] }>("/agents");
 
 export const getAgent = (id: string) => get<Agent>(`/agents/${encodeURIComponent(id)}`);
 
+export const getDraft = (id: string) =>
+  get<ManagedAgent>(`/agents/${encodeURIComponent(id)}/draft`);
+
+export const getVersions = (id: string) =>
+  get<{ versions: AgentVersion[] }>(`/agents/${encodeURIComponent(id)}/versions`);
+
+export const getProviders = () => get<{ providers: string[] }>("/providers");
+
 export const getRun = (id: string) => get<Run>(`/executions/${encodeURIComponent(id)}`);
+
+export const getPendingApprovals = () =>
+  get<{ approvals: Approval[] }>("/approvals?status=pending&limit=100");
+
+export const getTools = () => get<{ tools: ToolSummary[] }>("/tools");
+
+export const getMcpServers = () => get<{ servers: McpServer[] }>("/mcp-servers");
+
+export const getWorkflows = () => get<{ workflows: Workflow[] }>("/workflows");
+
+export const getWorkflow = (id: string) => get<Workflow>(`/workflows/${encodeURIComponent(id)}`);
+
+export const getWorkflowRuns = (workflowId: string) =>
+  get<{ runs: WorkflowRun[] }>(
+    `/workflow-runs?${new URLSearchParams({ workflowId, limit: "20" })}`,
+  );
+
+export const getWorkflowRun = (id: string) =>
+  get<WorkflowRun>(`/workflow-runs/${encodeURIComponent(id)}`);
 
 export function getRuns(filter: { agentId?: string; status?: string; limit?: number } = {}) {
   const query = new URLSearchParams();

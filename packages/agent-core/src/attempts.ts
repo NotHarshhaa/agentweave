@@ -70,6 +70,11 @@ export function planAttempt(
   invocation: ToolInvocationRecord | null,
 ): { start: AttemptStart; events: ExecutionEventDraft[] } {
   assertNotEnded(execution);
+  if (execution.status === "waiting") {
+    throw new InvalidExecutionTransitionError(
+      `Execution "${execution.id}" waits for an approval and cannot start other work.`,
+    );
+  }
   const current = execution.currentStep ?? { step: 0, attempt: 0 };
   const lastAllowed = work.type === "model" ? current.step + 1 : current.step;
   if (work.step > lastAllowed) {

@@ -4,7 +4,8 @@ import { CopyIcon, PanelRightIcon, RotateCcwIcon, SquareIcon } from "lucide-reac
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Notice, RunTranscript, Working } from "@agentweave/ui/run/run-transcript";
+import { Notice, Working } from "@agentweave/ui/run/run-transcript";
+import { LiveRun } from "@/components/live-run";
 import { PageHeader } from "@/components/page";
 import { TimeAgo } from "@/components/time-ago";
 import { RunDetails } from "@agentweave/ui/run/run-details";
@@ -113,7 +114,7 @@ export function RunScreen({ record, agent }: { record: Run; agent: Agent | null 
       </PageHeader>
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col">
-          <RunTranscript
+          <LiveRun
             prompt={record.input.prompt}
             run={shown}
             progress={
@@ -130,7 +131,7 @@ export function RunScreen({ record, agent }: { record: Run; agent: Agent | null 
                 text="Live updates paused because the API cannot be reached. The run itself continues in the worker."
               />
             )}
-          </RunTranscript>
+          </LiveRun>
         </main>
         <aside
           aria-label="Run details"

@@ -1,5 +1,11 @@
 import type { AgentDefinition } from "./agent.js";
 import type {
+  ApprovalCall,
+  ApprovalDecision,
+  ApprovalFilter,
+  ApprovalRecord,
+} from "./approvals.js";
+import type {
   Attempt,
   AttemptEventDraft,
   AttemptStart,
@@ -8,6 +14,7 @@ import type {
 } from "./attempts.js";
 import type {
   ExecutionEvent,
+  ExecutionEventType,
   ExecutionInput,
   ExecutionRecord,
   ExecutionStatus,
@@ -19,6 +26,11 @@ export interface NewExecution {
   /** UUID chosen by the caller. */
   id: string;
   agent: AgentDefinition;
+  /**
+   * The stored version that `agent` is. Without it, the definition is compared with the latest
+   * version only, so running an older one again would add a version.
+   */
+  agentVersion?: number;
   input: ExecutionInput;
   metadata: Record<string, JsonValue>;
   /** Defaults to false. */
@@ -35,6 +47,8 @@ export interface ExecutionFilter {
 export interface StalledExecution {
   id: string;
   status: ExecutionStatus;
+  /** The last thing it recorded, or null if that was nothing. */
+  lastEvent: ExecutionEventType | null;
 }
 
 /** Persists agent versions, executions and their event history. */
@@ -73,6 +87,29 @@ export interface ExecutionStore {
     events: readonly AttemptEventDraft[],
   ): Promise<ExecutionEvent[]>;
 
+  /**
+   * Asks a person to approve tool calls of the current step. The execution is "waiting" until each
+   * has a decision. Doing this again changes nothing, and returns the calls as they stand now.
+   *
+   * Rejects like `startAttempt`.
+   */
+  requestApprovals(
+    executionId: string,
+    step: number,
+    calls: readonly ApprovalCall[],
+  ): Promise<ApprovalRecord[]>;
+
+  /**
+   * Records a decision. Rejects with `ApprovalNotFoundError`, or with `ApprovalClosedError` if it
+   * is no longer pending.
+   */
+  decideApproval(approvalId: string, decision: ApprovalDecision): Promise<ApprovalRecord>;
+
+  getApproval(approvalId: string): Promise<ApprovalRecord | null>;
+
+  /** Oldest first, because those have waited longest. */
+  listApprovals(filter?: ApprovalFilter): Promise<ApprovalRecord[]>;
+
   /** Ends the execution, or returns it unchanged if it has already ended. */
   finishExecution(executionId: string, outcome: TerminalEventDraft): Promise<ExecutionRecord>;
 
@@ -82,8 +119,9 @@ export interface ExecutionStore {
   listExecutions(filter?: ExecutionFilter): Promise<ExecutionRecord[]>;
 
   /**
-   * Durable executions that have not ended and have recorded nothing since the given time, longest
-   * silent first. That can be normal, for example during a slow tool call.
+   * Durable executions that have not ended, do not wait for a person, and have recorded nothing
+   * since the given time, longest silent first. That can be normal, for example during a slow tool
+   * call.
    */
   listStalledExecutions(since: Date): Promise<StalledExecution[]>;
 

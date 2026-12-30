@@ -4,8 +4,11 @@ import {
   BlocksIcon,
   CheckIcon,
   LayoutDashboardIcon,
+  PlugIcon,
   RefreshCwIcon,
+  ShieldCheckIcon,
   UnplugIcon,
+  WorkflowIcon,
   WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -45,8 +48,23 @@ const features = [
   },
   {
     icon: LayoutDashboardIcon,
-    title: "A dashboard on your machine",
-    text: "Start agents and look through past runs in the browser. Your keys and history stay on your own systems.",
+    title: "A dashboard for your team",
+    text: "Build agents, try them in a playground and publish versions. Your keys and history stay on your own systems.",
+  },
+  {
+    icon: WorkflowIcon,
+    title: "Agents that work together",
+    text: "Pass the answers of some agents on to others. Steps that do not depend on each other run at the same time.",
+  },
+  {
+    icon: ShieldCheckIcon,
+    title: "You have the last word",
+    text: "Choose which tools run freely and which wait for a person. A waiting run survives restarts.",
+  },
+  {
+    icon: PlugIcon,
+    title: "MCP servers",
+    text: "Add a server by its address, and give its tools to your agents. Each call needs approval unless you say otherwise.",
   },
 ];
 
@@ -63,8 +81,8 @@ const steps = [
   },
   {
     title: "Open the dashboard",
-    text: "Set the key that the first command prints as AGENTWEAVE_API_KEY in .env. Then run each of the others in its own terminal, and open localhost:3001.",
-    command: 'pnpm api-key create "Dashboard"\npnpm worker\npnpm api\npnpm dashboard',
+    text: "Run each command in its own terminal. The last one prints a link with which you create your account.",
+    command: "pnpm worker\npnpm api\npnpm dashboard\npnpm user invite admin",
   },
 ];
 
@@ -74,15 +92,16 @@ const built = [
   "Execution history",
   "Crash recovery with background workers",
   "HTTP API and API keys",
-  "First dashboard",
+  "Dashboard with user accounts",
+  "Agent builder, playground and MCP servers",
+  "Multi-agent workflows and human approval",
 ];
 const planned = [
-  "User accounts and access control",
-  "Agent builder and MCP servers",
-  "Multi-agent workflows and human approval",
   "Conversations and semantic memory",
   "Evaluation datasets and regression tests",
   "Tracing, cost tracking and budgets",
+  "Organizations and audit logs",
+  "Docker, Kubernetes and Vercel deployment",
 ];
 
 export default function HomePage() {

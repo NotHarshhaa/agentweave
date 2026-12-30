@@ -8,6 +8,8 @@ import type {
 
 export interface AgentExecutionRequest {
   agent: AgentDefinitionInput;
+  /** The stored version that `agent` is, if it may not be the latest one. */
+  agentVersion?: number;
   input: ExecutionInput;
   /** Stored with the execution, for example to record where the request came from. */
   metadata?: Record<string, JsonValue>;

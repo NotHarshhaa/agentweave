@@ -18,7 +18,8 @@ import { providers, tools } from "./registries.ts";
 
 /**
  * Interrupts runs at chosen moments, mostly by killing the worker, and checks that they end as they
- * should, with the expected history and side effects. Each scenario has its own database, so they run at the same time.
+ * should, with the expected history and side effects. Each scenario has its own database, so that
+ * several can run at the same time. Pass `--only=<part of a name>` to run some of them.
  *
  * This script is an application: it uses DurableRuntime and is not built with Nitro.
  */
@@ -28,6 +29,8 @@ interface Scenario {
   at?: Moment;
   /** What happens then. By default the worker is killed. */
   by?: "kill" | "freeze" | "cancel" | "kill and cancel" | "kill and lose the queue";
+  /** A person has to approve every call. The worker is killed while the second one waits. */
+  approve?: boolean;
   /** The application dies after recording the execution, before starting its run. */
   neverStarted?: boolean;
   /** A second worker is already running and takes over. Otherwise the killed one is restarted. */
@@ -133,6 +136,13 @@ const scenarios: Scenario[] = [
     calls: stopped,
   },
   {
+    name: "killed while waiting for approval",
+    approve: true,
+    effects: all,
+    modelCalls: 4,
+    calls: once,
+  },
+  {
     name: "application died before starting the run",
     neverStarted: true,
     effects: all,
@@ -164,7 +174,20 @@ const children = new Set<ChildProcess>();
 process.on("exit", () => children.forEach((child) => child.kill("SIGKILL")));
 
 if (!process.argv.includes("--no-build")) await build();
-const results = await Promise.all(scenarios.map(run));
+const only = process.argv.find((argument) => argument.startsWith("--only="))?.slice(7) ?? "";
+const chosen = scenarios.filter(({ name }) => name.includes(only));
+if (chosen.length === 0) throw new Error(`No scenario has "${only}" in its name.`);
+const results: Awaited<ReturnType<typeof run>>[] = [];
+// More at once would use up PostgreSQL's 100 connections, or start workers too slowly.
+let started = 0;
+await Promise.all(
+  Array.from({ length: 5 }, async () => {
+    while (started < chosen.length) {
+      const index = started++;
+      results[index] = await run(chosen[index]!, index);
+    }
+  }),
+);
 console.table(results.map(({ problems: _, ...row }) => row));
 for (const { scenario, problems } of results) {
   for (const problem of problems) console.error(`${scenario}: ${problem}`);
@@ -210,13 +233,20 @@ async function run(scenario: Scenario, index: number) {
     if (scenario.standby) workers.push(await startWorker(url.href, harness));
 
     const store = new PostgresExecutionStore(database.db);
-    const runtime = new DurableRuntime({ store, providers, tools, startRun: queue.startRun });
+    const runtime = new DurableRuntime({
+      store,
+      providers,
+      tools,
+      startRun: queue.startRun,
+      wakeRun: queue.wakeRun,
+    });
     const agent = defineAgent({
       id: "crash-test",
       name: "Crash test",
       model: { provider: "openai-compatible", modelId: "fake" },
       instructions: "Record the items.",
       tools: [scenario.retry ? "record_retry" : "record"],
+      ...(scenario.approve && { permissions: { record: "ask" as const } }),
       execution: { timeoutMs: scenario.timeoutMs ?? 60_000 },
     });
     const input = { prompt: "Record one, two and three." };
@@ -231,6 +261,24 @@ async function run(scenario: Scenario, index: number) {
       await queue.startRun(id);
     }
 
+    if (scenario.approve) {
+      for (const item of all) {
+        const pending = async () => (await store.listApprovals({ status: "pending" }))[0];
+        await until(async () => (await pending()) !== undefined, 60_000);
+        const effects = harness.effects.length;
+        if (item === "two") {
+          const [victim] = workers;
+          const exited = new Promise((resolve) => victim!.once("exit", resolve));
+          victim!.kill("SIGKILL");
+          await exited;
+          interruptedAt = Date.now();
+        }
+        const approval = (await pending())!;
+        if (effects !== all.indexOf(item)) problems.push(`"${item}" did not wait for approval`);
+        await runtime.decide(approval.id, { approved: true });
+        if (item === "two") workers.push(await startWorker(url.href, harness));
+      }
+    }
     if (scenario.at) {
       await withTimeout(interrupted, 30_000, `never reached ${scenario.at}`);
       if (by.endsWith("cancel")) await runtime.cancel(id);
