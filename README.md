@@ -5,14 +5,62 @@
   </picture>
 </h1>
 
-[![CI](https://github.com/NotHarshhaa/agentweave/actions/workflows/ci.yml/badge.svg)](https://github.com/NotHarshhaa/agentweave/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+<h1 align="center"><strong>AgentWeave</strong></h1>
 
-An open-source platform for building and running AI agents in TypeScript, built on the [Vercel AI SDK](https://ai-sdk.dev/).
+<p align="center"><strong>Open-source AI Agent Engineering Platform</strong></p>
 
-Define an agent, give it tools, run it against any major model provider, stream its events, and keep a full history of every run in PostgreSQL.
+<p align="center">Build. Orchestrate. Evaluate. Observe. Deploy.</p>
+
+<p align="center">An engineering platform for building, managing, orchestrating, and operating production-grade AI agents using Vercel AI SDK.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?logo=vercel" alt="Vercel AI SDK" />
+  <img src="https://img.shields.io/badge/Framework-Next.js-black?logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Status-Under%20Development-orange" alt="Under Development" />
+</p>
+
+---
+
+## Overview
+
+**AgentWeave** is an open-source AI Agent Engineering Platform designed to simplify the complete lifecycle of agentic systems.
+
+Building an AI agent is no longer just about connecting an LLM to a collection of tools.
+
+Production-grade agentic systems require orchestration, execution management, memory, context engineering, security, observability, evaluation, reliability, and deployment infrastructure.
+
+AgentWeave brings these capabilities together in a unified engineering environment.
+
+Built around **Vercel AI SDK**, AgentWeave provides a TypeScript-first foundation for creating single-agent applications, multi-agent systems, and enterprise-grade agent workflows.
+
+The platform is designed to support both managed cloud deployments and self-hosted infrastructure.
+
+## Vision
+
+Our vision is to make AI agent engineering more accessible, modular, observable, secure, and production-ready.
+
+AgentWeave aims to become a unified platform where developers can:
+
+- Design and configure intelligent agents.
+- Build multi-agent orchestration systems.
+- Integrate tools and MCP servers.
+- Manage conversations, memory, and context.
+- Execute agents through scalable runtimes.
+- Implement human-in-the-loop workflows.
+- Evaluate agent performance and reliability.
+- Monitor executions, costs, and failures.
+- Manage agent versions and deployments.
+- Integrate agent capabilities into external applications.
+
+**The goal is not another AI chatbot builder. It is an engineering platform for agentic systems.**
+
+---
 
 > **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API is new, and there is no dashboard yet. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+
+---
 
 ## Getting started
 
@@ -42,57 +90,109 @@ pnpm example:history <execution-id>
 
 To try the example without a database, leave `DATABASE_URL` empty. Its history is then lost when it exits.
 
-## Usage
+---
 
-The packages are not on npm yet, so for now this code has to live inside the workspace.
+## Core Capabilities
 
-```typescript
-import { defineAgent } from "@agentweave/agent-core";
-import { ToolLoopRuntime } from "@agentweave/agent-runtime";
-import { connectDatabase, PostgresExecutionStore } from "@agentweave/database";
-import { createDefaultProviderRegistry } from "@agentweave/providers";
-import { defineTool, ToolRegistry } from "@agentweave/tool-registry";
-import { z } from "zod";
+> The following capabilities represent the platform roadmap. Individual modules will become available progressively as development advances.
 
-const wordCount = defineTool({
-  name: "word_count",
-  description: "Counts the words in a text.",
-  inputSchema: z.object({ text: z.string() }),
-  execute: ({ text }) => ({ words: text.split(/\s+/).filter(Boolean).length }),
-});
+| # | Capability | Purpose | Includes |
+|---|---|---|---|
+| 1 | **Agent Engineering** | A unified environment for creating and managing AI agents | Agent creation and configuration, system instruction management, model and provider selection, tool registration and configuration, execution limits and policies, agent version management, reusable agent definitions, agent execution playground |
+| 2 | **Multi-Agent Orchestration** | Design and execute workflows involving multiple specialized agents | Sequential orchestration, parallel agent execution, supervisor-worker architecture, hierarchical agent systems, agent handoffs, conditional workflow execution, human-in-the-loop orchestration |
+| 3 | **Tool and MCP Integration** | Connect agents with external systems and capabilities | Custom TypeScript tools, MCP server integration, tool registry, tool schema validation, permission-controlled tool execution, tool execution history, integration configuration, tool approval policies |
+| 4 | **Memory and Context Engineering** | Provide agents with persistent context and retrieval capabilities | Conversation history, short-term memory, long-term memory, semantic memory retrieval, vector search using pgvector, context summarization, conversation management, memory lifecycle management |
+| 5 | **Agent Runtime** | A modular execution environment built around Vercel AI SDK | ToolLoopAgent execution, WorkflowAgent integration, streaming responses, tool execution lifecycle, execution tracking, runtime configuration, error handling and retries, execution budgets and timeouts |
+| 6 | **Human-in-the-Loop** | Introduce human oversight into autonomous workflows | Tool approval requests, execution pause and resume, approval and rejection, sensitive action policies, manual intervention, approval history |
+| 7 | **Agent Evaluation** | Evaluate agent behavior and system reliability | Evaluation datasets, test case management, agent output evaluation, tool execution evaluation, trajectory evaluation, regression testing, benchmark comparisons, evaluation history |
+| 8 | **Agent Observability** | Understand how agents behave during execution | Execution traces, agent step visualization, tool invocation tracking, execution latency, token consumption, model usage, cost tracking, error analysis, OpenTelemetry integration |
+| 9 | **Security and Governance** | Build enterprise-oriented security controls | Role-based access control, organization and project isolation, API key management, secrets management, tool execution policies, audit logging, tenant-level resource boundaries, usage limits and budgets |
+| 10 | **Deployment and Operations** | Manage agent systems across different environments | Agent configuration versioning, environment management, deployment workflows, Docker support, Kubernetes support, Vercel deployment, execution worker scaling, configuration rollback |
 
-const editor = defineAgent({
-  id: "editor",
-  name: "Editor",
-  model: { provider: "google", modelId: "gemini-flash-latest" },
-  instructions: "You edit text. Use word_count to check lengths.",
-  tools: ["word_count"],
-  execution: { maxSteps: 5, timeoutMs: 30_000 },
-});
+---
 
-const database = connectDatabase(process.env.DATABASE_URL!);
-const runtime = new ToolLoopRuntime({
-  store: new PostgresExecutionStore(database.db),
-  providers: createDefaultProviderRegistry(),
-  tools: new ToolRegistry().register(wordCount),
-});
+## Architecture
 
-const { events, result } = await runtime.stream({
-  agent: editor,
-  input: { prompt: "Shorten this to ten words: ..." },
-});
-for await (const event of events) {
-  if (event.type === "agent.output.delta") process.stdout.write(event.data.text);
-}
+AgentWeave is designed around a modular architecture with a clear separation between the control plane and execution plane.
 
-const execution = await result;
-console.log(execution.status, execution.usage);
-await database.close();
+### Planned Architecture
+
+> This diagram shows the target design, not what you can run today. So far, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. The dashboard, multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+  <img src="assets/architecture-light.svg" alt="AgentWeave planned architecture. Users reach the Next.js dashboard and Platform API in the control plane, which starts agents in the execution plane. Both planes use the data and infrastructure layer, and the execution plane calls LLM providers." width="100%">
+</picture>
+
+<details>
+<summary>View as a Mermaid diagram</summary>
+
+```mermaid
+flowchart TB
+    U["Developers and Users"]
+
+    subgraph CP["CONTROL PLANE"]
+        UI["Next.js Dashboard"]
+        API["Platform API"]
+        AM["Agent Management"]
+        WM["Workflow Management"]
+        TR["Tool and MCP Registry"]
+        GOV["Security and Governance"]
+    end
+
+    subgraph EP["EXECUTION PLANE"]
+        RT["Agent Runtime"]
+        AO["Agent Orchestration"]
+        AW["Agent Workers"]
+        TE["Tool Executor"]
+        MCP["MCP Gateway"]
+    end
+
+    subgraph DATA["DATA AND INFRASTRUCTURE"]
+        PG[("PostgreSQL + pgvector")]
+        OT["OpenTelemetry"]
+        OBJ["Object Storage"]
+    end
+
+    LLM["LLM Providers"]
+
+    U --> UI
+    UI --> API
+    API --> AM
+    API --> WM
+    API --> TR
+    API --> GOV
+
+    API --> RT
+    RT --> AO
+    AO --> AW
+    AW --> TE
+    TE --> MCP
+
+    RT --> LLM
+    MCP --> LLM
+
+    API --> PG
+    RT --> PG
+    AW --> PG
+    RT --> OT
+    API --> OBJ
 ```
 
-- An agent can call only the tools it lists, even if others are registered.
-- Changing an agent's definition creates a new version of it. Each execution records the version it used.
-- Agent failures do not throw. Check `status` (`completed`, `failed` or `cancelled`) and `error`.
+</details>
+
+### Architectural Principles
+
+1. Modular monolith initially.
+2. Independently scalable execution workers.
+3. Database-backed execution persistence.
+4. Provider-independent model integration.
+5. Pluggable runtime adapters.
+6. Versioned agent configurations.
+7. Server-side security enforcement.
+8. Portable deployment architecture.
+
+---
 
 ### Runs that survive a crash
 
@@ -115,6 +215,8 @@ const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns 
 - `runtime.cancel(id)` works from any process. Within about a second the model call is aborted, and so is a running tool's `abortSignal`, so pass that on to whatever the tool waits for.
 - `followExecution(store, id, { afterSequence })` streams a run's events from any process.
 
+---
+
 ### HTTP API
 
 Any application can start an agent over HTTP, stream its events and cancel it. Start the worker first, because it creates the queue's tables:
@@ -136,6 +238,8 @@ curl -N http://localhost:3000/api/v1/executions/<execution-id>/events -H "Author
 
 Add your agents in [`packages/registries`](packages/registries/src/index.ts). The endpoints are described in the [API's README](apps/api).
 
+---
+
 ### Model providers
 
 | Provider id | Provider | Environment variable |
@@ -147,6 +251,8 @@ Add your agents in [`packages/registries`](packages/registries/src/index.ts). Th
 | `openai-compatible` | Any OpenAI-compatible endpoint, including local ones such as Ollama | `OPENAI_COMPATIBLE_BASE_URL` |
 
 The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_MODEL`. Any other AI SDK provider can be added with `registry.register("my-provider", provider)`.
+
+---
 
 ## Packages
 
@@ -163,6 +269,8 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 
 Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces.
 
+---
+
 ## Roadmap
 
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
@@ -171,6 +279,8 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 - [ ] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
 - [ ] **Observability and governance:** tracing, cost tracking, access control, audit logs, budgets
 - [ ] **Deployment:** Docker, Kubernetes and Vercel
+
+---
 
 ## Contributing
 
@@ -186,6 +296,36 @@ Bug reports and ideas are welcome in [issues](https://github.com/NotHarshhaa/age
 
 Set `TEST_DATABASE_URL` to also run the database tests against a PostgreSQL server.
 
+---
+
 ## License
 
-[MIT](LICENSE)
+AgentWeave is released under the [MIT License](LICENSE).
+
+You are free to use, modify, distribute, and build upon this project in accordance with the license terms.
+
+---
+
+## Acknowledgements
+
+AgentWeave is built upon the work of the open-source developer ecosystem.
+
+Special thanks to the maintainers and contributors of:
+
+- [Vercel AI SDK](https://ai-sdk.dev/)
+- [Next.js](https://nextjs.org/)
+- [shadcn/ui](https://ui.shadcn.com/)
+- [Drizzle ORM](https://orm.drizzle.team/)
+- [OpenTelemetry](https://opentelemetry.io/)
+- [PostgreSQL](https://www.postgresql.org/)
+- [pgvector](https://github.com/pgvector/pgvector)
+
+---
+
+<p align="center">
+  <strong>AgentWeave</strong>
+  <br/>
+  Engineering the next generation of agentic systems.
+  <br/><br/>
+  <sub>Built for developers. Designed for production. Open for everyone.</sub>
+</p>
