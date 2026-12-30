@@ -9,7 +9,9 @@ export interface ToolCallView {
   id: string;
   name: string;
   input: JsonValue;
-  status: "running" | "completed" | "failed" | "interrupted";
+  /** "waiting" means that a person has to approve it. */
+  status: "waiting" | "running" | "completed" | "failed" | "interrupted";
+  approval?: { id: string; approved?: boolean; decidedBy?: string };
   attempt: number;
   output?: JsonValue;
   error?: string;
@@ -84,15 +86,32 @@ export function applyEvent(run: RunView, event: ExecutionEvent): RunView {
         },
       };
     }
+    case "tool.approval.requested": {
+      const { step: number, toolCallId: id, toolName: name, input, approvalId } = event.data;
+      const approval = { id: approvalId };
+      return {
+        ...putTool(next, number, {
+          id,
+          name,
+          input,
+          attempt: 1,
+          status: "waiting",
+          approval,
+          startedAt: at,
+        }),
+        status: "waiting",
+      };
+    }
+    case "tool.approval.resolved": {
+      const { approvalId: id, approved, decidedBy } = event.data;
+      const approval = { id, approved, ...(decidedBy !== undefined && { decidedBy }) };
+      const decided = changeTool(next, event.data, { status: "running", approval });
+      const waiting = decided.steps.some(({ tools }) => tools.some((t) => t.status === "waiting"));
+      return { ...decided, status: waiting ? "waiting" : "running" };
+    }
     case "tool.call.started": {
       const { step: number, toolCallId: id, toolName: name, input, attempt = 1 } = event.data;
-      const tool: ToolCallView = { id, name, input, attempt, status: "running", startedAt: at };
-      return changeStep(next, number, (step) => ({
-        ...step,
-        tools: step.tools.some((other) => other.id === id)
-          ? step.tools.map((other) => (other.id === id ? tool : other))
-          : [...step.tools, tool],
-      }));
+      return putTool(next, number, { id, name, input, attempt, status: "running", startedAt: at });
     }
     case "tool.call.completed":
       return changeTool(next, event.data, {
@@ -121,6 +140,16 @@ function changeStep(run: RunView, number: number, change: (step: StepView) => St
   return { ...run, steps: run.steps.map((step) => (step.step === number ? change(step) : step)) };
 }
 
+/** Adds a tool call, or replaces it but keeps what was decided about it. */
+function putTool(run: RunView, number: number, tool: ToolCallView): RunView {
+  return changeStep(run, number, (step) => {
+    const earlier = step.tools.find(({ id }) => id === tool.id);
+    if (!earlier) return { ...step, tools: [...step.tools, tool] };
+    const merged = { ...tool, ...(earlier.approval && { approval: earlier.approval }) };
+    return { ...step, tools: step.tools.map((other) => (other === earlier ? merged : other)) };
+  });
+}
+
 function changeTool(
   run: RunView,
   call: { step: number; toolCallId: string },
@@ -141,7 +170,9 @@ function end(run: RunView, status: ExecutionStatus, at: string): RunView {
     steps: run.steps.map((step) => ({
       ...step,
       tools: step.tools.map((tool) =>
-        tool.status === "running" ? { ...tool, status: "interrupted", completedAt: at } : tool,
+        tool.status === "running" || tool.status === "waiting"
+          ? { ...tool, status: "interrupted", completedAt: at }
+          : tool,
       ),
     })),
   };

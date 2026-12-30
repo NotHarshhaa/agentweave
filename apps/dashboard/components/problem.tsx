@@ -3,16 +3,7 @@ import { Alert, AlertDescription, AlertTitle } from "@agentweave/ui/components/a
 import type { ApiProblem } from "@/lib/api";
 
 const help: Record<ApiProblem, { title: string; text: string; commands?: string[] }> = {
-  no_key: {
-    title: "Connect the dashboard to your API",
-    text: "Create a key, set it as AGENTWEAVE_API_KEY in .env, then restart the dashboard.",
-    commands: ['pnpm api-key create "Dashboard"'],
-  },
-  bad_key: {
-    title: "The API refused the dashboard's key",
-    text: "It may be revoked or mistyped. Create a new one, set it as AGENTWEAVE_API_KEY in .env, then restart the dashboard.",
-    commands: ['pnpm api-key create "Dashboard"'],
-  },
+  forbidden: { title: "Only for admins", text: "Ask an admin if you need this." },
   unreachable: {
     title: "The API is not running",
     text: "Start the worker and the API in two terminals, then reload this page. If the API runs somewhere else, set AGENTWEAVE_API_URL in .env.",

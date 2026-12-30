@@ -1,9 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { agentDefinitionSchema, executionInputSchema } from "@agentweave/agent-core";
-import type { ExecutionRecord, ExecutionStore } from "@agentweave/agent-core";
+import type {
+  AgentDefinition,
+  AgentDefinitionInput,
+  ApprovalDecision,
+  ApprovalRecord,
+  ExecutionRecord,
+  ExecutionStore,
+} from "@agentweave/agent-core";
 import { UnknownProviderError } from "@agentweave/providers";
 import type { ModelProviderRegistry } from "@agentweave/providers";
 import { ToolRegistry } from "@agentweave/tool-registry";
+import type { ToolSource } from "@agentweave/tool-registry";
 import { errorMessage } from "../adapters/ai-sdk-mapping.js";
 import type {
   AgentExecutionRequest,
@@ -17,9 +25,11 @@ export interface DurableRuntimeOptions {
   store: ExecutionStore;
   /** The worker's providers and tools. Here they only serve to reject invalid requests early. */
   providers: ModelProviderRegistry;
-  tools?: ToolRegistry;
+  tools?: ToolSource;
   /** Hands an execution to the worker. See `connectWorkflow`. */
   startRun: (executionId: string) => Promise<void>;
+  /** Tells a run that waits for a person to look again. See `connectWorkflow`. */
+  wakeRun?: (executionId: string) => Promise<void>;
 }
 
 /**
@@ -29,30 +39,45 @@ export interface DurableRuntimeOptions {
 export class DurableRuntime implements AgentRuntime {
   readonly #store: ExecutionStore;
   readonly #providers: ModelProviderRegistry;
-  readonly #tools: ToolRegistry;
+  readonly #tools: ToolSource;
   readonly #startRun: (executionId: string) => Promise<void>;
+  readonly #wakeRun: (executionId: string) => Promise<void>;
 
-  constructor({ store, providers, tools = new ToolRegistry(), startRun }: DurableRuntimeOptions) {
+  constructor({
+    store,
+    providers,
+    tools = new ToolRegistry(),
+    startRun,
+    wakeRun = async () => {},
+  }: DurableRuntimeOptions) {
     this.#store = store;
     this.#providers = providers;
     this.#tools = tools;
     this.#startRun = startRun;
+    this.#wakeRun = wakeRun;
   }
 
-  /** Starts an execution without waiting for it, and returns its id. */
-  async start(request: Omit<AgentExecutionRequest, "abortSignal">): Promise<string> {
-    const agent = agentDefinitionSchema.parse(request.agent);
-    const input = executionInputSchema.parse(request.input);
+  /** Returns the full definition of an agent, or rejects if it cannot run here. */
+  async check(definition: AgentDefinitionInput): Promise<AgentDefinition> {
+    const agent = agentDefinitionSchema.parse(definition);
     // Without resolving the model, because only the worker needs the provider's API key.
     const known = this.#providers.list();
     if (!known.includes(agent.model.provider)) {
       throw new UnknownProviderError(agent.model.provider, known);
     }
-    this.#tools.resolve(agent.tools);
+    await this.#tools.resolve(agent.tools);
+    return agent;
+  }
+
+  /** Starts an execution without waiting for it, and returns its id. */
+  async start(request: Omit<AgentExecutionRequest, "abortSignal">): Promise<string> {
+    const input = executionInputSchema.parse(request.input);
+    const agent = await this.check(request.agent);
 
     const { id } = await this.#store.createExecution({
       id: randomUUID(),
       agent,
+      ...(request.agentVersion !== undefined && { agentVersion: request.agentVersion }),
       input,
       metadata: request.metadata ?? {},
       durable: true,
@@ -104,5 +129,18 @@ export class DurableRuntime implements AgentRuntime {
       type: "execution.cancelled",
       data: { reason },
     });
+    // It has ended either way. This lets its run in the queue end too, if it waits for a person. That
+    // is not checked first, because it could begin to wait in between, and then nobody would wake it.
+    await this.#wakeRun(executionId).catch(() => {});
+  }
+
+  /**
+   * Approves or rejects a tool call. The decision is stored first. If waking the run then fails,
+   * the worker's reconciler does it within a few minutes.
+   */
+  async decide(approvalId: string, decision: ApprovalDecision): Promise<ApprovalRecord> {
+    const approval = await this.#store.decideApproval(approvalId, decision);
+    await this.#wakeRun(approval.executionId).catch(() => {});
+    return approval;
   }
 }

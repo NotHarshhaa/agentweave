@@ -28,6 +28,18 @@ export class ExecutionEndedError extends AgentWeaveError {
   }
 }
 
+export class ApprovalNotFoundError extends AgentWeaveError {
+  constructor(approvalId: string) {
+    super("approval_not_found", `Approval "${approvalId}" does not exist.`);
+  }
+}
+
+export class ApprovalClosedError extends AgentWeaveError {
+  constructor(approvalId: string, status: string) {
+    super("approval_closed", `Approval "${approvalId}" is already ${status}.`);
+  }
+}
+
 /** Another process has taken over this work, so whoever sees this must stop. */
 export class AttemptSupersededError extends AgentWeaveError {
   constructor(executionId: string, step: number) {

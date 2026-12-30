@@ -23,6 +23,7 @@
     "example:history": "turbo run build --filter=@agentweave/example-simple-agent --output-logs=errors-only && pnpm --filter @agentweave/example-simple-agent history",
     "api": "turbo run build --filter=@agentweave/api --output-logs=errors-only && pnpm --filter @agentweave/api start",
     "api-key": "turbo run build --filter=@agentweave/database --output-logs=errors-only && pnpm --filter @agentweave/database --silent api-key",
+    "user": "turbo run build --filter=@agentweave/database --output-logs=errors-only && pnpm --filter @agentweave/database --silent user",
     "dashboard": "turbo run build --filter=@agentweave/dashboard --output-logs=errors-only && pnpm --filter @agentweave/dashboard start",
     "worker": "turbo run build --filter=@agentweave/worker --output-logs=errors-only && pnpm --filter @agentweave/worker migrate && pnpm --filter @agentweave/worker start",
     "worker:crash-test": "turbo run build --filter=@agentweave/worker^... --output-logs=errors-only && pnpm --filter @agentweave/worker crash-test"

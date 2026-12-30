@@ -28,6 +28,9 @@ export const toolNameSchema = z
     "Tool names start with a letter or underscore, then use letters, digits, _ or -, up to 64 characters",
   );
 
+/** "ask" pauses the run until a person approves the call. "deny" hides the tool from the agent. */
+export const toolPermissionSchema = z.enum(["allow", "ask", "deny"]);
+
 export const agentDefinitionSchema = z.strictObject({
   /** Stable identifier. Changing anything else about the agent creates a new version of it. */
   id: z
@@ -43,10 +46,13 @@ export const agentDefinitionSchema = z.strictObject({
     .array(toolNameSchema)
     .refine((names) => new Set(names).size === names.length, "Tool names must be unique")
     .default([]),
+  /** Overrides what the agent's tools ask for themselves. The other tools keep their own setting. */
+  permissions: z.record(toolNameSchema, toolPermissionSchema).optional(),
   execution: executionLimitsSchema.prefault({}),
 });
 
 export type ModelReference = z.output<typeof modelReferenceSchema>;
+export type ToolPermission = z.output<typeof toolPermissionSchema>;
 export type ExecutionLimits = z.output<typeof executionLimitsSchema>;
 export type AgentDefinition = z.output<typeof agentDefinitionSchema>;
 /** An agent definition as written by a developer, before defaults are applied. */

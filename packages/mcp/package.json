@@ -1,0 +1,31 @@
+{
+  "name": "@agentweave/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tools from MCP servers",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "@modelcontextprotocol/client": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "catalog:"
+  }
+}

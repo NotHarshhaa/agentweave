@@ -1,4 +1,5 @@
 import { toolNameSchema } from "@agentweave/agent-core";
+import type { AgentDefinition, JsonValue, ToolPermission } from "@agentweave/agent-core";
 import type { z } from "zod";
 
 export interface ToolContext {
@@ -20,6 +21,16 @@ export interface AgentTool<Input = unknown> {
   /** Validates the model's input before `execute` runs. */
   inputSchema: z.ZodType<Input>;
   /**
+   * What the model is told about the input, when that is not the same as `inputSchema`. For tools
+   * whose description comes from elsewhere as a JSON Schema.
+   */
+  jsonSchema?: Record<string, JsonValue>;
+  /**
+   * Whether calls need a person's approval. An agent can override this in its `permissions`.
+   * Defaults to "allow".
+   */
+  permission?: ToolPermission;
+  /**
    * What a durable run does when the process died during this call, so that nobody knows whether it
    * took effect. "fail", the default, tells the model so. "retry" runs the tool again: use it for
    * tools that only read, or that pass on `idempotencyKey`.
@@ -30,6 +41,11 @@ export interface AgentTool<Input = unknown> {
    * react to it, so keep secrets out of error messages.
    */
   execute(input: Input, context: ToolContext): unknown;
+}
+
+/** What an agent may do with a tool: its own setting, or else the tool's. */
+export function toolPermission(agent: AgentDefinition, tool: AgentTool): ToolPermission {
+  return agent.permissions?.[tool.name] ?? tool.permission ?? "allow";
 }
 
 /** Identifies one tool call. Some providers reuse tool call ids from one step to the next. */

@@ -15,6 +15,7 @@
     "@agentweave/agent-core": "workspace:*",
     "@agentweave/agent-runtime": "workspace:*",
     "@agentweave/database": "workspace:*",
+    "@agentweave/mcp": "workspace:*",
     "@agentweave/providers": "workspace:*",
     "@agentweave/registries": "workspace:*",
     "@agentweave/tool-registry": "workspace:*",

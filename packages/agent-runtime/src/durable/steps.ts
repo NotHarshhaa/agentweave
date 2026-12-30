@@ -16,8 +16,8 @@ import type {
   ToolInvocationRecord,
 } from "@agentweave/agent-core";
 import type { ModelProviderRegistry } from "@agentweave/providers";
-import { toolIdempotencyKey } from "@agentweave/tool-registry";
-import type { AgentTool, ToolRegistry } from "@agentweave/tool-registry";
+import { toolIdempotencyKey, toolPermission } from "@agentweave/tool-registry";
+import type { AgentTool, ToolSource } from "@agentweave/tool-registry";
 import { asSchema, dynamicTool, jsonSchema, streamText } from "ai";
 import type { ModelMessage, TextStreamPart, ToolSet } from "ai";
 import {
@@ -30,6 +30,7 @@ import { EventWriter } from "../execution/event-writer.js";
 import { watchExecution } from "./watch.js";
 import { timeoutError } from "./loop.js";
 import type {
+  ApprovalStepResult,
   DurableLoopSteps,
   DurablePlan,
   DurableToolCall,
@@ -42,7 +43,7 @@ import type {
 export interface DurableStepsOptions {
   store: ExecutionStore;
   providers: ModelProviderRegistry;
-  tools: ToolRegistry;
+  tools: ToolSource;
 }
 
 /** How often the same work may start. After that, the work itself is probably what kills us. */
@@ -63,7 +64,7 @@ type Draft = AttemptEventDraft extends infer Event
 export class DurableSteps implements DurableLoopSteps {
   readonly #store: ExecutionStore;
   readonly #providers: ModelProviderRegistry;
-  readonly #tools: ToolRegistry;
+  readonly #tools: ToolSource;
 
   constructor({ store, providers, tools }: DurableStepsOptions) {
     this.#store = store;
@@ -92,6 +93,21 @@ export class DurableSteps implements DurableLoopSteps {
     });
   }
 
+  async requestApprovals(
+    executionId: string,
+    step: number,
+    calls: DurableToolCall[],
+  ): Promise<ApprovalStepResult> {
+    return endedAsResult(async () => {
+      const approvals = await this.#store.requestApprovals(
+        executionId,
+        step,
+        calls.map(({ toolCallId, toolName, input }) => ({ toolCallId, toolName, input })),
+      );
+      return { status: "done", pending: approvals.some(({ status }) => status === "pending") };
+    });
+  }
+
   async callTool(
     executionId: string,
     step: number,
@@ -100,7 +116,13 @@ export class DurableSteps implements DurableLoopSteps {
   ): Promise<ToolStepResult> {
     const { agent } = await this.#execution(executionId);
     return endedAsResult(async () => {
-      const start = await this.#store.startAttempt(executionId, { type: "tool", step, ...call });
+      const start = await this.#store.startAttempt(executionId, {
+        type: "tool",
+        step,
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        input: call.input,
+      });
       if (start.status === "finished") return recordedResult(start.invocation);
       const { attempt } = start;
 
@@ -133,7 +155,7 @@ export class DurableSteps implements DurableLoopSteps {
         if (!agent.tools.includes(call.toolName)) {
           return await fail("tool_error", `There is no tool named "${call.toolName}".`);
         }
-        tool = this.#tools.resolve([call.toolName])[0]!;
+        tool = (await this.#tools.resolve([call.toolName]))[0]!;
         const parsed = await tool.inputSchema.safeParseAsync(call.input);
         if (!parsed.success) {
           return await fail(
@@ -142,6 +164,25 @@ export class DurableSteps implements DurableLoopSteps {
           );
         }
         input = parsed.data;
+
+        // Checked here too, right before the call, so that nothing else has to be trusted.
+        const permission = toolPermission(agent, tool);
+        if (permission === "deny") {
+          return await fail("tool_denied", `The agent may not use ${call.toolName}.`);
+        }
+        if (permission === "ask") {
+          const approvals = await this.#store.listApprovals({ executionId, limit: 10_000 });
+          const approval = approvals.find(
+            (other) => other.step === step && other.toolCallId === call.toolCallId,
+          );
+          if (approval?.status !== "approved") {
+            const reason = approval?.reason ? ` Their reason: ${approval.reason}` : "";
+            return await fail(
+              "tool_rejected",
+              `A person did not approve this call, so it was not made.${reason}`,
+            );
+          }
+        }
       } catch (error) {
         return fail("tool_error", errorMessage(error));
       }
@@ -194,6 +235,9 @@ export class DurableSteps implements DurableLoopSteps {
       () => watch.abort(),
     );
 
+    const allowedTools = (await this.#tools.resolve(agent.tools)).filter(
+      (tool) => toolPermission(agent, tool) !== "deny",
+    );
     const toolCalls: DurableToolCall[] = [];
     let text = "";
     let finishReason: string | undefined;
@@ -204,7 +248,7 @@ export class DurableSteps implements DurableLoopSteps {
         model: this.#providers.resolve(agent.model),
         instructions: agent.instructions,
         messages,
-        tools: await describeTools(this.#tools.resolve(agent.tools)),
+        tools: await describeTools(allowedTools),
         ...modelSettings(agent),
         abortSignal: watch.signal,
         // The AI SDK logs errors to the console by default. Here they become the run's outcome.
@@ -216,7 +260,14 @@ export class DurableSteps implements DurableLoopSteps {
           writer.append({ type: "agent.output.delta", data: { step, text: part.text } });
         } else if (part.type === "tool-call") {
           const { toolCallId, toolName } = part;
-          toolCalls.push({ toolCallId, toolName, input: toJsonValue(part.input) });
+          const input = toJsonValue(part.input);
+          const tool = allowedTools.find(({ name }) => name === toolName);
+          // Nobody should have to decide about a call that cannot be made anyway.
+          const needsApproval =
+            tool !== undefined &&
+            toolPermission(agent, tool) === "ask" &&
+            (await tool.inputSchema.safeParseAsync(input)).success;
+          toolCalls.push({ toolCallId, toolName, input, ...(needsApproval && { needsApproval }) });
         } else if (part.type === "finish-step") {
           finishReason = part.finishReason;
           const usage = toTokenUsage(part.usage);
@@ -259,9 +310,9 @@ export class DurableSteps implements DurableLoopSteps {
 
 /** Tools as the model sees them. They have no `execute`, so the AI SDK returns the calls to us. */
 async function describeTools(tools: readonly AgentTool[]): Promise<ToolSet> {
-  const entries = tools.map(async ({ name, description, inputSchema }) => {
+  const entries = tools.map(async ({ name, description, inputSchema, jsonSchema: given }) => {
     // Without validation: the tool step does that, on the input that the history shows.
-    const schema = jsonSchema(await asSchema(inputSchema).jsonSchema);
+    const schema = jsonSchema(given ?? (await asSchema(inputSchema).jsonSchema));
     return [name, dynamicTool({ description, inputSchema: schema })] as const;
   });
   return Object.fromEntries(await Promise.all(entries));

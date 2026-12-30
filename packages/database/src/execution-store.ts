@@ -1,21 +1,30 @@
 import {
+  ApprovalClosedError,
+  approvalFromEvent,
+  ApprovalNotFoundError,
+  approvalResolved,
   applyExecutionEvent,
   assertAttemptMayAppend,
+  decisionFields,
   DEFAULT_EXECUTION_LIMIT,
   executionEventSchema,
   ExecutionNotFoundError,
   isTerminalStatus,
   numberEvents,
+  planApprovals,
   planAttempt,
-  toJsonValue,
 } from "@agentweave/agent-core";
 import type {
-  AgentDefinition,
+  ApprovalCall,
+  ApprovalDecision,
+  ApprovalFilter,
+  ApprovalRecord,
   Attempt,
   AttemptEventDraft,
   AttemptStart,
   AttemptWork,
   ExecutionEvent,
+  ExecutionEventType,
   ExecutionFilter,
   ExecutionRecord,
   ExecutionStore,
@@ -26,7 +35,15 @@ import type {
 } from "@agentweave/agent-core";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./client.js";
-import { agents, agentVersions, executionEvents, executions, toolInvocations } from "./schema.js";
+import {
+  agentVersions,
+  approvals,
+  executionEvents,
+  executions,
+  toolInvocations,
+} from "./schema.js";
+import { findAgentVersion, saveAgentVersion } from "./agent-versions.js";
+import { storable } from "./storable.js";
 import { isUuid } from "./uuid.js";
 
 /** Stores executions in PostgreSQL. */
@@ -40,12 +57,16 @@ export class PostgresExecutionStore implements ExecutionStore {
   async createExecution({
     id,
     agent,
+    agentVersion,
     input,
     metadata,
     durable = false,
   }: NewExecution): Promise<ExecutionRecord> {
     return this.#db.transaction(async (tx) => {
-      const version = await saveAgentVersion(tx, agent);
+      const version =
+        agentVersion === undefined
+          ? await saveAgentVersion(tx, agent)
+          : await findAgentVersion(tx, agent, agentVersion);
       const [execution] = await tx
         .insert(executions)
         .values({
@@ -108,6 +129,75 @@ export class PostgresExecutionStore implements ExecutionStore {
     });
   }
 
+  async requestApprovals(
+    executionId: string,
+    step: number,
+    calls: readonly ApprovalCall[],
+  ): Promise<ApprovalRecord[]> {
+    const cleanCalls = storable(calls);
+    return this.#withLock(executionId, async (tx, record) => {
+      const ofStep = () =>
+        tx
+          .select()
+          .from(approvals)
+          .where(and(eq(approvals.executionId, executionId), eq(approvals.step, step)));
+      const drafts = planApprovals(record, step, cleanCalls, await ofStep());
+      const timestamp = new Date().toISOString();
+      await append(
+        tx,
+        record,
+        numberEvents(
+          record,
+          drafts.map((draft) => ({ ...draft, timestamp })),
+        ),
+      );
+      return ofStep();
+    });
+  }
+
+  async decideApproval(approvalId: string, decision: ApprovalDecision): Promise<ApprovalRecord> {
+    const cleanDecision = storable(decision);
+    const found = await this.getApproval(approvalId);
+    if (!found) throw new ApprovalNotFoundError(approvalId);
+    return this.#withLock(found.executionId, async (tx, record) => {
+      const current = () => tx.select().from(approvals).where(eq(approvals.id, approvalId));
+      // Again, because somebody else may have decided before we had the lock.
+      const [approval] = await current();
+      if (!approval) throw new ApprovalNotFoundError(approvalId);
+      if (approval.status !== "pending") throw new ApprovalClosedError(approvalId, approval.status);
+      const timestamp = new Date().toISOString();
+      const draft = { ...approvalResolved(approval, cleanDecision), timestamp };
+      await append(tx, record, numberEvents(record, [draft]));
+      const [decided] = await current();
+      return decided!;
+    });
+  }
+
+  async getApproval(approvalId: string): Promise<ApprovalRecord | null> {
+    if (!isUuid(approvalId)) return null;
+    const [row] = await this.#db.select().from(approvals).where(eq(approvals.id, approvalId));
+    return row ?? null;
+  }
+
+  async listApprovals({
+    executionId,
+    status,
+    limit = DEFAULT_EXECUTION_LIMIT,
+  }: ApprovalFilter = {}): Promise<ApprovalRecord[]> {
+    if (executionId !== undefined && !isUuid(executionId)) return [];
+    return this.#db
+      .select()
+      .from(approvals)
+      .where(
+        and(
+          executionId === undefined ? undefined : eq(approvals.executionId, executionId),
+          status === undefined ? undefined : eq(approvals.status, status),
+        ),
+      )
+      .orderBy(asc(approvals.requestedAt))
+      .limit(limit);
+  }
+
   async finishExecution(
     executionId: string,
     outcome: TerminalEventDraft,
@@ -146,7 +236,11 @@ export class PostgresExecutionStore implements ExecutionStore {
   async listStalledExecutions(since: Date): Promise<StalledExecution[]> {
     const lastNews = sql`coalesce(${executionEvents.timestamp}, ${executions.createdAt})`;
     return this.#db
-      .select({ id: executions.id, status: executions.status })
+      .select({
+        id: executions.id,
+        status: executions.status,
+        lastEvent: sql<ExecutionEventType | null>`${executionEvents.type}`,
+      })
       .from(executions)
       .leftJoin(
         executionEvents,
@@ -222,7 +316,10 @@ async function append(
   await tx
     .insert(executionEvents)
     .values(events.map((event) => ({ ...event, timestamp: new Date(event.timestamp) })));
-  for (const event of events) await applyToolEvent(tx, event);
+  for (const event of events) {
+    await applyToolEvent(tx, event);
+    await applyApprovalEvent(tx, event);
+  }
   if (isTerminalStatus(record.status)) {
     await tx
       .update(toolInvocations)
@@ -230,13 +327,27 @@ async function append(
       .where(
         and(eq(toolInvocations.executionId, record.id), eq(toolInvocations.status, "running")),
       );
+    await tx
+      .update(approvals)
+      .set({ status: "expired", decidedAt: record.completedAt })
+      .where(and(eq(approvals.executionId, record.id), eq(approvals.status, "pending")));
   }
 
-  const { status, output, error, usage, lastSequence, currentStep, startedAt, completedAt } =
-    record;
+  const { status, output, error, usage, lastSequence, currentStep, pendingApprovals } = record;
+  const { startedAt, completedAt } = record;
   await tx
     .update(executions)
-    .set({ status, output, error, usage, lastSequence, currentStep, startedAt, completedAt })
+    .set({
+      status,
+      output,
+      error,
+      usage,
+      lastSequence,
+      currentStep,
+      pendingApprovals,
+      startedAt,
+      completedAt,
+    })
     .where(eq(executions.id, record.id));
   return record;
 }
@@ -288,32 +399,6 @@ function toExecutionRecord({
   };
 }
 
-/** Returns the agent's latest version, first adding one if the definition has changed. */
-async function saveAgentVersion(tx: Database, agent: AgentDefinition) {
-  const definition = storable(agent);
-  await tx.insert(agents).values({ id: agent.id }).onConflictDoNothing();
-  // Locks the agent so that concurrent executions cannot claim the same version number.
-  await tx.select().from(agents).where(eq(agents.id, agent.id)).for("update");
-
-  const [latest] = await tx
-    .select({
-      version: agentVersions,
-      // jsonb equality ignores key order.
-      unchanged: sql<boolean>`${agentVersions.definition} = ${JSON.stringify(definition)}::jsonb`,
-    })
-    .from(agentVersions)
-    .where(eq(agentVersions.agentId, agent.id))
-    .orderBy(desc(agentVersions.version))
-    .limit(1);
-  if (latest?.unchanged) return latest.version;
-
-  const [created] = await tx
-    .insert(agentVersions)
-    .values({ agentId: agent.id, version: (latest?.version.version ?? 0) + 1, definition })
-    .returning();
-  return created!;
-}
-
 async function applyToolEvent(tx: Database, event: ExecutionEvent): Promise<void> {
   const { executionId, sequence } = event;
   const at = new Date(event.timestamp);
@@ -344,7 +429,13 @@ async function applyToolEvent(tx: Database, event: ExecutionEvent): Promise<void
     .where(isToolCall(executionId, event.data));
 }
 
-/** Replaces the characters that PostgreSQL rejects in text and jsonb. */
-function storable<T>(value: T): T {
-  return toJsonValue(value) as T;
+async function applyApprovalEvent(tx: Database, event: ExecutionEvent): Promise<void> {
+  if (event.type === "tool.approval.requested") {
+    await tx.insert(approvals).values(approvalFromEvent(event));
+  } else if (event.type === "tool.approval.resolved") {
+    await tx
+      .update(approvals)
+      .set(decisionFields(event))
+      .where(eq(approvals.id, event.data.approvalId));
+  }
 }

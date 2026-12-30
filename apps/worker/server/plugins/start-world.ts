@@ -1,25 +1,47 @@
-import { DurableSteps, startReconciler } from "@agentweave/agent-runtime";
+import { DurableSteps, startReconciler, WorkflowRuntime } from "@agentweave/agent-runtime";
+import type { RunQueue } from "@agentweave/agent-runtime";
 import { workflowQueue } from "@agentweave/agent-runtime/workflow";
-import { connectDatabase, PostgresExecutionStore } from "@agentweave/database";
-import { providers, tools } from "@agentweave/registries";
+import {
+  connectDatabase,
+  McpServerStore,
+  PostgresExecutionStore,
+  WorkflowRunStore,
+} from "@agentweave/database";
+import { ToolCatalog } from "@agentweave/mcp";
+import { providers, tools as registry } from "@agentweave/registries";
 import { definePlugin } from "nitro";
 import { getWorld } from "workflow/runtime";
-import { setDurableSteps } from "../../durable-steps";
+import { setWorkerServices } from "../../worker-services";
 
 /**
  * Starts the queue worker, which also picks up the runs that a crash interrupted, and the
  * reconciler, which deals with executions that the queue does not know about.
  */
 export default definePlugin(() => {
-  const store = new PostgresExecutionStore(connectDatabase(process.env.DATABASE_URL!).db);
-  setDurableSteps(new DurableSteps({ store, providers, tools }));
+  const { db } = connectDatabase(process.env.DATABASE_URL!);
+  const store = new PostgresExecutionStore(db);
+  const tools = new ToolCatalog({ registry, servers: new McpServerStore(db) });
+  const queue = (async () => workflowQueue(await getWorld()))();
+  // Reported below, where the worker stops.
+  queue.catch(() => {});
+  const lazyQueue: Pick<RunQueue, "startRun" | "wakeRun"> = {
+    startRun: async (id) => (await queue).startRun(id),
+    wakeRun: async (id) => (await queue).wakeRun(id),
+  };
+  const workflows = new WorkflowRuntime({
+    runs: new WorkflowRunStore(db),
+    queue: lazyQueue,
+    onError: (error) => console.error("Could not start or wake a step of a workflow.", error),
+  });
+  setWorkerServices({ steps: new DurableSteps({ store, providers, tools }), workflows });
 
   void (async () => {
     const world = await getWorld();
     await world.start?.();
     startReconciler({
       store,
-      queue: workflowQueue(world),
+      queue: await queue,
+      advanceWorkflows: () => workflows.advanceAll(),
       intervalMs: Number(process.env.AGENTWEAVE_RECONCILE_SECONDS) * 1000,
       onError: (error) => console.error("Could not reconcile an execution.", error),
     });

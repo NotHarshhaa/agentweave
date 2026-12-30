@@ -58,7 +58,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API and the dashboard are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows and user accounts are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 
@@ -117,7 +117,7 @@ AgentWeave is designed around a modular architecture with a clear separation bet
 
 ### Planned Architecture
 
-> This diagram shows the target design, not what you can run today. So far, a first dashboard, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. Multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
+> This diagram shows the target design, not what you can run today. So far, the dashboard, HTTP API, agent runtime, worker, multi-agent workflows, custom and MCP tools, model providers and PostgreSQL storage are built. Semantic memory, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
@@ -205,7 +205,7 @@ import { DurableRuntime } from "@agentweave/agent-runtime";
 import { connectWorkflow } from "@agentweave/agent-runtime/workflow";
 
 const queue = connectWorkflow(process.env.DATABASE_URL!);
-const runtime = new DurableRuntime({ store, providers, tools, startRun: queue.startRun });
+const runtime = new DurableRuntime({ store, providers, tools, startRun: queue.startRun, wakeRun: queue.wakeRun });
 
 const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns at once.
 ```
@@ -236,20 +236,26 @@ curl http://localhost:3000/api/v1/agents/assistant/executions \
 curl -N http://localhost:3000/api/v1/executions/<execution-id>/events -H "Authorization: Bearer $KEY"
 ```
 
-Add your agents in [`packages/registries`](packages/registries/src/index.ts). The endpoints are described in the [API's README](apps/api).
+Build agents in the dashboard, or add them in code in [`packages/registries`](packages/registries/src/index.ts). The endpoints are described in the [API's README](apps/api).
 
 ---
 
 ### Dashboard
 
-Start agents, watch their steps and tool calls live, and review past runs in the browser. With the worker and the API running:
+Build agents and workflows, watch their steps and tool calls live, and approve what they want to do. With the worker and the API running:
 
 ```bash
-pnpm api-key create "Dashboard"    # Set the key as AGENTWEAVE_API_KEY in .env
-pnpm dashboard                     # Then open http://localhost:3001
+pnpm dashboard            # On http://localhost:3001
+pnpm user invite admin    # Prints a link with which you create your account
 ```
 
-It has no login yet, so it only answers on your own machine. See the [dashboard's README](apps/dashboard).
+- **Agents:** edit a draft, try it in the playground, then publish it as a new version. Runs keep the version they started with.
+- **Approvals:** a tool can run freely, wait for a person, or be off limits. A waiting run survives restarts.
+- **MCP servers:** add one by its address, and give its tools to your agents. They need approval unless the agent says otherwise.
+- **Workflows:** pass the answers of some agents on to others. Steps that do not depend on each other run at the same time.
+- **Team:** invite people as members or admins.
+
+See the [dashboard's README](apps/dashboard).
 
 ---
 
@@ -275,9 +281,10 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`agent-runtime`](packages/agent-runtime) | Runs agents with the AI SDK's `ToolLoopAgent`: streaming, step and time limits, cancellation. `DurableRuntime` hands them to the worker |
 | [`providers`](packages/providers) | Model provider registry |
 | [`tool-registry`](packages/tool-registry) | Typed custom tools and a built-in calculator |
-| [`database`](packages/database) | PostgreSQL schema, migrations and execution store |
+| [`mcp`](packages/mcp) | Reads and calls the tools of MCP servers |
+| [`database`](packages/database) | PostgreSQL schema, migrations, and the stores for executions, agents, workflows and users |
 | [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
-| [`api`](apps/api) | HTTP API: starts, streams and cancels executions, with API keys |
+| [`api`](apps/api) | HTTP API: agents, workflows, executions, approvals and accounts |
 | [`dashboard`](apps/dashboard) | Web dashboard, built with Next.js, shadcn/ui and AI Elements |
 | [`web`](apps/web) | Public website, with a demo that replays recorded runs |
 | [`ui`](packages/ui) | Interface components shared by the dashboard and the website |
@@ -290,10 +297,10 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 ## Roadmap
 
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
-- [ ] **Agent engineering:** ~~HTTP API, API keys, first dashboard~~, user accounts, agent builder and playground, MCP servers, tool permissions
-- [ ] **Orchestration:** ~~background workers, durable execution~~, multi-agent workflows, human approval
+- [x] **Agent engineering:** HTTP API, API keys, dashboard, user accounts, agent builder and playground, MCP servers, tool permissions
+- [x] **Orchestration:** background workers, durable execution, multi-agent workflows, human approval
 - [ ] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
-- [ ] **Observability and governance:** tracing, cost tracking, access control, audit logs, budgets
+- [ ] **Observability and governance:** tracing, cost tracking, organizations and projects, audit logs, budgets
 - [ ] **Deployment:** Docker, Kubernetes and Vercel
 
 ---

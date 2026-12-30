@@ -10,6 +10,8 @@ const eventTypes = Object.keys({
   "agent.step.started": true,
   "agent.output.delta": true,
   "agent.step.completed": true,
+  "tool.approval.requested": true,
+  "tool.approval.resolved": true,
   "tool.call.started": true,
   "tool.call.completed": true,
   "tool.call.failed": true,
@@ -43,7 +45,9 @@ export function useRun(id: string) {
       if (ended) source.close();
     };
     const connect = () => {
-      source = new EventSource(`/api/runs/${encodeURIComponent(id)}/events?after=${lastSequence}`);
+      source = new EventSource(
+        `/api/v1/executions/${encodeURIComponent(id)}/events?after=${lastSequence}`,
+      );
       source.onopen = () => setConnection("open");
       source.onerror = () => {
         setConnection("reconnecting");

@@ -1,6 +1,6 @@
 # Worker
 
-Runs durable agent executions. If it is killed, a restarted or second worker continues them from the
+Runs durable agent executions and workflows. If it is killed, a restarted or second worker continues them from the
 last saved step.
 
 ```bash
@@ -24,6 +24,12 @@ effect:
   may not have taken effect.
 - `onInterrupted: "retry"`: it is run again. Use this for tools that only read, or that pass
   `idempotencyKey` to a service that ignores repeats.
+
+## Waiting for people
+
+An execution whose tool needs approval waits without using the worker, for as long as it takes. The time
+does not count towards its time limit. The decision is stored first, so it is not lost if the worker is
+down.
 
 ## Operating it
 

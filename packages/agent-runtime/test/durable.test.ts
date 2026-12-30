@@ -31,14 +31,24 @@ const agent: AgentDefinitionInput = {
 const input = { prompt: "What is 6 * 7?" };
 const sum = { expression: "6 * 7" };
 
+const neverWait = async () => {
+  throw new Error("Nothing to wait for");
+};
+
 /** Runs the loop in this process, where the worker would run it through the Workflow SDK. */
 function setup(model: MockLanguageModelV4, tools = new ToolRegistry().register(calculatorTool)) {
   const store = new InMemoryExecutionStore();
   const options = { store, tools, providers: providersFor(model) };
+  let woken = Promise.withResolvers<void>();
+  const waitUntilWoken = async () => {
+    await woken.promise;
+    woken = Promise.withResolvers<void>();
+  };
   const steps = new DurableSteps(options);
-  const startRun = vi.fn(async (id: string) => void runDurableLoop(id, steps));
-  const runtime = new DurableRuntime({ ...options, startRun });
-  return { store, steps, runtime, startRun };
+  const startRun = vi.fn(async (id: string) => void runDurableLoop(id, steps, waitUntilWoken));
+  const wakeRun = vi.fn(async () => woken.resolve());
+  const runtime = new DurableRuntime({ ...options, startRun, wakeRun });
+  return { store, steps, runtime, startRun, wakeRun };
 }
 
 function testTool(execute: (input: unknown, context: ToolContext) => unknown, retry = false) {
@@ -179,23 +189,28 @@ describe("a durable run", () => {
     let step = 0;
     const finish = vi.fn(async () => {});
     const call = { toolCallId: "a", toolName: "t", input: {} };
-    await runDurableLoop("id", {
-      load: async () => ({ prompt: "Hi", maxSteps: 9, timeoutMs: 100 }),
-      callModel: async (_id, _step, _messages, ms) => {
-        remaining.push(ms);
-        step++;
-        return {
-          status: "done",
-          messages: [],
-          toolCalls: [call, { ...call, toolCallId: "b" }],
-          text: "",
-          finishReason: "tool-calls",
-          durationMs: 10,
-        };
+    await runDurableLoop(
+      "id",
+      {
+        load: async () => ({ prompt: "Hi", maxSteps: 9, timeoutMs: 100 }),
+        requestApprovals: async () => ({ status: "done", pending: false }),
+        callModel: async (_id, _step, _messages, ms) => {
+          remaining.push(ms);
+          step++;
+          return {
+            status: "done",
+            messages: [],
+            toolCalls: [call, { ...call, toolCallId: "b" }],
+            text: "",
+            finishReason: "tool-calls",
+            durationMs: 10,
+          };
+        },
+        callTool: async () => ({ status: "done", output: null, isError: false, durationMs: 30 }),
+        finish,
       },
-      callTool: async () => ({ status: "done", output: null, isError: false, durationMs: 30 }),
-      finish,
-    });
+      neverWait,
+    );
     expect(remaining).toEqual([100, 60, 20]);
     expect(step).toBe(3);
     expect(finish).toHaveBeenCalledExactlyOnceWith("id", {
@@ -282,7 +297,7 @@ describe("DurableSteps after a crash", () => {
   it("starts a run once more without harm after it has ended", async () => {
     const { runtime, steps, store } = setup(mockModel(text(["Hi"])));
     const { id, lastSequence } = await runtime.execute({ agent, input });
-    await runDurableLoop(id, steps);
+    await runDurableLoop(id, steps, neverWait);
     expect((await store.getExecution(id))?.lastSequence).toBe(lastSequence);
   });
 });
@@ -310,7 +325,7 @@ describe("DurableRuntime", () => {
       providers: createDefaultProviderRegistry({}),
     };
     const steps = new DurableSteps(options);
-    const startRun = async (id: string) => void runDurableLoop(id, steps);
+    const startRun = async (id: string) => void runDurableLoop(id, steps, neverWait);
     const model = { provider: "openai", modelId: "any" };
     const request = { agent: { ...agent, tools: [], model }, input };
     expect(await new DurableRuntime({ ...options, startRun }).execute(request)).toMatchObject({
@@ -365,7 +380,7 @@ describe("stopping cancelled work", () => {
       input,
       metadata: {},
     });
-    const run = runDurableLoop(id, steps);
+    const run = runDurableLoop(id, steps, neverWait);
     await vi.waitFor(() => expect(signal).toBeDefined());
     expect(signal?.aborted).toBe(false);
 
@@ -404,7 +419,11 @@ describe("reconcile", () => {
       durable,
     });
     if (running) await store.startAttempt(id, { type: "model", step: 1 });
-    const queue = { startRun: vi.fn(async () => {}), getRunState: vi.fn(async () => state) };
+    const queue = {
+      startRun: vi.fn(async () => {}),
+      wakeRun: vi.fn(async () => {}),
+      getRunState: vi.fn(async () => state),
+    };
     const onError = vi.fn();
     const options = { store, queue, intervalMs: -1000, onError };
     await reconcile(options);
@@ -474,5 +493,148 @@ describe("followExecution", () => {
     setTimeout(() => controller.abort(), 50);
     expect(await reading).toHaveLength(2);
     expect((await store.getExecution(id))?.status).toBe("running");
+  });
+});
+
+describe("tool permissions", () => {
+  const asking = { ...agent, permissions: { calculator: "ask" as const } };
+  const pendingApproval = async (store: InMemoryExecutionStore) =>
+    vi.waitFor(async () => {
+      const [approval] = await store.listApprovals({ status: "pending" });
+      if (!approval) throw new Error("Nothing waits yet");
+      return approval;
+    });
+
+  it("waits for approval, without using up the time limit", async () => {
+    const model = mockModel(toolCall("calculator", sum), text(["42"]));
+    const { runtime, store } = setup(model);
+    const { result } = await runtime.stream({
+      agent: { ...asking, execution: { timeoutMs: 300 } },
+      input,
+    });
+    const approval = await pendingApproval(store);
+    expect(approval).toMatchObject({ toolName: "calculator", input: sum });
+    expect(await store.listToolInvocations(approval.executionId)).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await runtime.decide(approval.id, { approved: true });
+    expect(await result).toMatchObject({ status: "completed", output: { text: "42" } });
+    const [call] = await store.listToolInvocations(approval.executionId);
+    expect(call).toMatchObject({ status: "completed", output: { result: 42 } });
+  });
+
+  it("tells the model why a person refused, and does not run the tool", async () => {
+    const execute = vi.fn();
+    const model = mockModel(toolCall("effect", {}), text(["OK"]));
+    const { runtime, store } = setup(model, new ToolRegistry().register(testTool(execute)));
+    const { result } = await runtime.stream({
+      agent: { ...agent, tools: ["effect"], permissions: { effect: "ask" } },
+      input,
+    });
+    const { id } = await pendingApproval(store);
+    await runtime.decide(id, { approved: false, reason: "Not on a Friday" });
+    expect((await result).status).toBe("completed");
+    expect(execute).not.toHaveBeenCalled();
+    expect(JSON.stringify(model.doStreamCalls[1]?.prompt.at(-1))).toContain("Not on a Friday");
+  });
+
+  it("does not run a tool without the approval, whatever the loop does", async () => {
+    const { store, steps } = setup(mockModel());
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(asking),
+      input,
+      metadata: {},
+    });
+    await store.startAttempt(id, { type: "model", step: 1 });
+    const call = { toolCallId: "call-1", toolName: "calculator", input: sum };
+    expect(await steps.callTool(id, 1, call, 1000)).toMatchObject({ isError: true });
+    const [invocation] = await store.listToolInvocations(id);
+    expect(invocation?.error?.code).toBe("tool_rejected");
+  });
+
+  it("does not ask about a call with the wrong input", async () => {
+    const model = mockModel(toolCall("calculator", { expression: 1 }), text(["Sorry"]));
+    const { runtime, store } = setup(model);
+    expect((await runtime.execute({ agent: asking, input })).status).toBe("completed");
+    expect(await store.listApprovals()).toEqual([]);
+  });
+
+  it("hides a denied tool and refuses calls of it", async () => {
+    const model = mockModel(toolCall("calculator", sum), text(["No"]));
+    const { runtime, store } = setup(model);
+    const denied = { ...agent, permissions: { calculator: "deny" as const } };
+    const { id } = await runtime.execute({ agent: denied, input });
+    expect(model.doStreamCalls[0]?.tools ?? []).toEqual([]);
+    const [call] = await store.listToolInvocations(id);
+    expect(call?.error?.code).toBe("tool_denied");
+  });
+
+  it("lets an agent override what a tool asks for", async () => {
+    const tool = { ...testTool(() => "done"), permission: "ask" as const };
+    const model = mockModel(toolCall("effect", {}), text(["OK"]));
+    const { runtime, store } = setup(model, new ToolRegistry().register(tool));
+    const allowed = { ...agent, tools: ["effect"], permissions: { effect: "allow" as const } };
+    expect((await runtime.execute({ agent: allowed, input })).status).toBe("completed");
+    expect(await store.listApprovals()).toEqual([]);
+  });
+
+  it("ends the run when it is cancelled while it waits", async () => {
+    const { runtime, store, wakeRun } = setup(mockModel(toolCall("calculator", sum)));
+    const { result } = await runtime.stream({ agent: asking, input });
+    const approval = await pendingApproval(store);
+    await runtime.cancel(approval.executionId);
+    expect((await result).status).toBe("cancelled");
+    expect(wakeRun).toHaveBeenCalledOnce();
+    expect((await store.getApproval(approval.id))?.status).toBe("expired");
+  });
+
+  it("wakes a cancelled run that began to wait at the last moment", async () => {
+    const { runtime, store, wakeRun } = setup(mockModel(toolCall("calculator", sum)));
+    const { result } = await runtime.stream({ agent: asking, input });
+    const { executionId } = await pendingApproval(store);
+    const record = (await store.getExecution(executionId))!;
+    // What a process would have read just before the run began to wait.
+    vi.spyOn(store, "getExecution").mockResolvedValueOnce({ ...record, status: "running" });
+    await runtime.cancel(executionId);
+    expect(wakeRun).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+    expect((await result).status).toBe("cancelled");
+  });
+
+  it("refuses to run such agents in a process that cannot wait", async () => {
+    const { ApprovalUnsupportedError, ToolLoopRuntime } = await import("../src/index.js");
+    const runtime = new ToolLoopRuntime({
+      store: new InMemoryExecutionStore(),
+      tools: new ToolRegistry().register(calculatorTool),
+      providers: providersFor(mockModel()),
+    });
+    await expect(runtime.execute({ agent: asking, input })).rejects.toThrow(
+      ApprovalUnsupportedError,
+    );
+  });
+
+  it("lets the reconciler wake a run that was not told about the decision", async () => {
+    const { store } = setup(mockModel());
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(asking),
+      input,
+      metadata: {},
+      durable: true,
+    });
+    await store.startAttempt(id, { type: "model", step: 1 });
+    const call = { toolCallId: "call-1", toolName: "calculator", input: sum };
+    const [approval] = await store.requestApprovals(id, 1, [call]);
+    const queue = {
+      startRun: vi.fn(async () => {}),
+      wakeRun: vi.fn(async () => {}),
+      getRunState: vi.fn(async () => "active" as const),
+    };
+    const onError = vi.fn();
+    await reconcile({ store, queue, intervalMs: -1000, onError });
+    expect(queue.wakeRun).not.toHaveBeenCalled();
+    await store.decideApproval(approval!.id, { approved: true });
+    await reconcile({ store, queue, intervalMs: -1000, onError });
+    expect(queue.wakeRun).toHaveBeenCalledExactlyOnceWith(id);
   });
 });

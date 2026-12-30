@@ -22,6 +22,29 @@ function events(drafts: ExecutionEventDraft[]): ExecutionEvent[] {
 const view = (...drafts: ExecutionEventDraft[]) => events(drafts).reduce(applyEvent, emptyRun);
 
 describe("applyEvent", () => {
+  it("shows a call that waits for approval, and what was decided", () => {
+    const approvalId = "approval";
+    const asked = [
+      ...started,
+      { type: "tool.approval.requested", data: { ...call, input: {}, approvalId } },
+    ] satisfies ExecutionEventDraft[];
+    const waiting = view(...asked);
+    expect(waiting.status).toBe("waiting");
+    expect(waiting.steps[0]?.tools).toMatchObject([
+      { status: "waiting", approval: { id: approvalId } },
+    ]);
+    const done = view(
+      ...asked,
+      { type: "tool.approval.resolved", data: { ...call, approvalId, approved: true } },
+      { type: "tool.call.started", data: { ...call, input: {} } },
+      { type: "tool.call.completed", data: { ...call, output: 2 } },
+    );
+    expect(done.status).toBe("running");
+    expect(done.steps[0]?.tools).toMatchObject([
+      { status: "completed", approval: { approved: true } },
+    ]);
+  });
+
   it("follows a run with a tool call to its end", () => {
     const run = view(
       ...started,

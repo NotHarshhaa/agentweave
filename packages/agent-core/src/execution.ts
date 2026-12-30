@@ -6,6 +6,8 @@ import type { JsonValue } from "./json.js";
 export const executionStatusSchema = z.enum([
   "queued",
   "running",
+  /** A person has to approve a tool call before it goes on. */
+  "waiting",
   "completed",
   "failed",
   "cancelled",
@@ -65,6 +67,20 @@ export const executionEventDraftSchema = z.discriminatedUnion("type", [
       text: z.string(),
       finishReason: z.string(),
       usage: tokenUsageSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal("tool.approval.requested"),
+    data: z.object({ ...toolCallFields, input: jsonSchema, approvalId: z.uuid() }),
+  }),
+  z.object({
+    type: z.literal("tool.approval.resolved"),
+    data: z.object({
+      ...toolCallFields,
+      approvalId: z.uuid(),
+      approved: z.boolean(),
+      reason: z.string().optional(),
+      decidedBy: z.string().optional(),
     }),
   }),
   z.object({
@@ -131,6 +147,8 @@ export interface ExecutionRecord {
   lastSequence: number;
   /** The latest step to start, and its latest attempt. */
   currentStep: { step: number; attempt: number } | null;
+  /** How many tool calls wait for a person. */
+  pendingApprovals: number;
   createdAt: Date;
   startedAt: Date | null;
   completedAt: Date | null;

@@ -1,7 +1,18 @@
-import { DurableRuntime } from "@agentweave/agent-runtime";
+import { DurableRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
 import { connectWorkflow } from "@agentweave/agent-runtime/workflow";
-import { ApiKeyStore, connectDatabase, PostgresExecutionStore } from "@agentweave/database";
-import { agents, providers, tools } from "@agentweave/registries";
+import {
+  ApiKeyStore,
+  connectDatabase,
+  ManagedAgentStore,
+  McpServerStore,
+  PostgresExecutionStore,
+  SESSION_PREFIX,
+  UserStore,
+  WorkflowRunStore,
+  WorkflowStore,
+} from "@agentweave/database";
+import { readMcpTools, ToolCatalog } from "@agentweave/mcp";
+import { agents, providers, tools as registry } from "@agentweave/registries";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { checkAgents } from "./check-agents.js";
@@ -14,20 +25,51 @@ if (!databaseUrl) {
   console.error("Set DATABASE_URL.");
   process.exit(1);
 }
-checkAgents(agents, providers, tools);
+checkAgents(agents, providers, registry);
 
 const database = connectDatabase(databaseUrl);
 const queue = connectWorkflow(databaseUrl);
 const store = new PostgresExecutionStore(database.db);
 const keys = new ApiKeyStore(database.db);
+const users = new UserStore(database.db);
+const mcpServers = new McpServerStore(database.db);
+const tools = new ToolCatalog({ registry, servers: mcpServers });
+const workflowRuns = new WorkflowRunStore(database.db);
+const runtime = new DurableRuntime({
+  store,
+  providers,
+  tools,
+  startRun: queue.startRun,
+  wakeRun: queue.wakeRun,
+});
 const shutdown = new AbortController();
 
 const app = createApp({
   agents,
+  managedAgents: new ManagedAgentStore(database.db),
+  providers: providers.list(),
   tools,
+  mcp: { store: mcpServers, readTools: readMcpTools },
   store,
-  runtime: new DurableRuntime({ store, providers, tools, startRun: queue.startRun }),
-  verifyKey: async (key) => (await keys.verify(key)) !== null,
+  runtime,
+  workflows: {
+    store: new WorkflowStore(database.db),
+    runs: workflowRuns,
+    runtime: new WorkflowRuntime({
+      runs: workflowRuns,
+      queue,
+      check: (agent) => runtime.check(agent),
+    }),
+  },
+  verifyKey: async (key) => {
+    if (key.startsWith(`${SESSION_PREFIX}_`)) {
+      const user = await users.verifySession(key);
+      return user && { name: user.name, role: user.role, userId: user.id };
+    }
+    const found = await keys.verify(key);
+    return found && { name: found.name, role: found.role, userId: null };
+  },
+  accounts: { users, keys },
   shutdown: shutdown.signal,
 });
 const server = serve({ fetch: app.fetch, hostname, port }, () => {
