@@ -18,4 +18,13 @@ export function formatAgo(date: string, now = Date.now()): string {
   return `${Math.floor(seconds / 86_400)} d ago`;
 }
 
+/** Small amounts keep two significant digits, because a single run often costs less than a cent. */
+export function formatCost(dollars: number | null): string {
+  if (dollars === null) return "–";
+  if (dollars === 0 || dollars >= 0.01) {
+    return dollars.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  }
+  return `$${dollars.toLocaleString("en-US", { maximumSignificantDigits: 2, maximumFractionDigits: 12 })}`;
+}
+
 export const formatNumber = (value: number) => value.toLocaleString("en-US");

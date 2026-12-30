@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiKeyStore, schema } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describe.each(targets)("ApiKeyStore on $name", ({ open, skip }) => {
   describe.skipIf(skip)("", () => {

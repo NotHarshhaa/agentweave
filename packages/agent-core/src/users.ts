@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-/** Members build and run agents. Admins also manage users, API keys and MCP servers. */
+/**
+ * For the whole installation: admins manage everything, including users, organizations and MCP
+ * servers. Members use the projects of their organizations.
+ */
 export const userRoles = ["admin", "member"] as const;
 export type UserRole = (typeof userRoles)[number];
 
@@ -34,6 +37,9 @@ export interface InviteRecord {
   role: UserRole;
   /** Set if the link is for a new password. */
   userId: string | null;
+  /** The organization that the new user joins, and their role there. Null for a new password. */
+  organizationId: string | null;
+  organizationRole: UserRole | null;
   createdBy: string;
   createdAt: Date;
   expiresAt: Date;

@@ -10,7 +10,7 @@ import { UnknownProviderError } from "@agentweave/providers";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AgentCatalog } from "./agent-catalog.js";
-import { ApiError, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
+import { ApiError, audit, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface EvaluationOptions {
@@ -61,6 +61,7 @@ export function datasetRoutes(
     if (!created) {
       throw new ApiError(409, "id_taken", `There is already a dataset "${definition.id}".`);
     }
+    audit(c, "dataset.created", created.id);
     return c.json(created, 201);
   });
 
@@ -72,11 +73,14 @@ export function datasetRoutes(
     }
     const updated = await datasets.update(definition);
     if (!updated) throw datasetNotFound();
+    audit(c, "dataset.updated", id);
     return c.json(updated);
   });
 
   app.delete("/:id", async (c) => {
-    if (!(await datasets.delete(c.req.param("id")))) throw datasetNotFound();
+    const id = c.req.param("id");
+    if (!(await datasets.delete(id))) throw datasetNotFound();
+    audit(c, "dataset.deleted", id);
     return c.body(null, 204);
   });
 
@@ -133,6 +137,7 @@ export function evaluationRunRoutes({ runs, runtime }: EvaluationOptions): Hono<
     const id = c.req.param("id");
     await find(id);
     await runtime.cancel(id);
+    audit(c, "evaluation_run.cancelled", id);
     // It may have ended first, so the response says how it really ended.
     return c.json(await find(id));
   });

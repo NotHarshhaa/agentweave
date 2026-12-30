@@ -3,7 +3,7 @@ import type { MemoryStore } from "@agentweave/database";
 import type { MemoryLibrary } from "@agentweave/memory";
 import { Hono } from "hono";
 import { z } from "zod";
-import { ApiError, readBody } from "./http.js";
+import { ApiError, audit, readBody } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface MemoryOptions {
@@ -36,6 +36,7 @@ export function memoryRoutes({ store, library, providers }: MemoryOptions): Hono
     if (!created) {
       throw new ApiError(409, "id_taken", `There is already a memory "${input.id}".`);
     }
+    audit(c, "memory.created", created.id);
     return c.json(created, 201);
   });
 
@@ -45,7 +46,9 @@ export function memoryRoutes({ store, library, providers }: MemoryOptions): Hono
   });
 
   app.delete("/:id", async (c) => {
-    if (!(await store.delete(c.req.param("id")))) throw notFound();
+    const id = c.req.param("id");
+    if (!(await store.delete(id))) throw notFound();
+    audit(c, "memory.deleted", id);
     return c.body(null, 204);
   });
 
@@ -54,13 +57,16 @@ export function memoryRoutes({ store, library, providers }: MemoryOptions): Hono
     const entry = await readBody(c, memoryEntryInputSchema);
     const createdBy = c.get("caller").name;
     const id = await embedding(() => library.save(memory, entry, { createdBy }));
+    audit(c, "memory_entry.added", memory.id, { entryId: id });
     return c.json({ id }, 201);
   });
 
   app.delete("/:id/entries/:entryId", async (c) => {
-    if (!(await store.deleteEntry(c.req.param("id"), c.req.param("entryId")))) {
+    const { id, entryId } = c.req.param();
+    if (!(await store.deleteEntry(id, entryId))) {
       throw new ApiError(404, "entry_not_found", "There is no such entry.");
     }
+    audit(c, "memory_entry.deleted", id, { entryId });
     return c.body(null, 204);
   });
 

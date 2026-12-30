@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  DEFAULT_PROJECT_ID,
   countResults,
   gradeCase,
   isTerminalStatus,
@@ -17,7 +18,7 @@ import type {
   EvaluationRunSummary,
   EvaluationStates,
 } from "@agentweave/agent-core";
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { PostgresExecutionStore } from "./execution-store.js";
 import {
@@ -34,30 +35,44 @@ import type { WorkflowChanges } from "./workflows.js";
 /** Stands for the agent's own answer where a check has its position. */
 const AGENT = -1;
 
+const { projectId: _projectId, ...datasetColumns } = getTableColumns(datasets);
+
+/** The datasets of one project. */
 export class DatasetStore {
   readonly #db: Database;
+  readonly #projectId: string;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   /** Returns null if the id is taken. */
   async create(definition: Dataset, createdBy: string): Promise<DatasetRecord | null> {
     const [created] = await this.#db
       .insert(datasets)
-      .values({ id: definition.id, definition: storable(definition), createdBy })
+      .values({
+        projectId: this.#projectId,
+        id: definition.id,
+        definition: storable(definition),
+        createdBy,
+      })
       .onConflictDoNothing()
-      .returning();
+      .returning(datasetColumns);
     return created ?? null;
   }
 
   async get(id: string): Promise<DatasetRecord | null> {
-    const [found] = await this.#db.select().from(datasets).where(eq(datasets.id, id));
+    const [found] = await this.#db.select(datasetColumns).from(datasets).where(this.#is(id));
     return found ?? null;
   }
 
   async list(): Promise<DatasetRecord[]> {
-    return this.#db.select().from(datasets).orderBy(asc(datasets.createdAt));
+    return this.#db
+      .select(datasetColumns)
+      .from(datasets)
+      .where(eq(datasets.projectId, this.#projectId))
+      .orderBy(asc(datasets.createdAt));
   }
 
   /** Runs keep the cases that they started with. */
@@ -65,8 +80,8 @@ export class DatasetStore {
     const [updated] = await this.#db
       .update(datasets)
       .set({ definition: storable(definition), updatedAt: new Date() })
-      .where(eq(datasets.id, definition.id))
-      .returning();
+      .where(this.#is(definition.id))
+      .returning(datasetColumns);
     return updated ?? null;
   }
 
@@ -74,9 +89,13 @@ export class DatasetStore {
   async delete(id: string): Promise<boolean> {
     const deleted = await this.#db
       .delete(datasets)
-      .where(eq(datasets.id, id))
+      .where(this.#is(id))
       .returning({ id: datasets.id });
     return deleted.length > 0;
+  }
+
+  #is(id: string) {
+    return and(eq(datasets.projectId, this.#projectId), eq(datasets.id, id));
   }
 }
 
@@ -94,12 +113,16 @@ const nothing: WorkflowChanges = { started: [], wake: [] };
 /**
  * Runs of datasets. As with workflows, each answer is an execution, and the database decides what
  * comes next, one process at a time.
+ *
+ * With a project, it only sees the runs of that project.
  */
 export class EvaluationRunStore {
   readonly #db: Database;
+  readonly #projectId: string | undefined;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId?: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   async create(run: NewEvaluationRun): Promise<WorkflowChanges & { id: string }> {
@@ -108,6 +131,7 @@ export class EvaluationRunStore {
     return this.#db.transaction(async (tx) => {
       await tx.insert(evaluationRuns).values({
         id,
+        projectId: this.#projectId ?? DEFAULT_PROJECT_ID,
         datasetId: dataset.id,
         dataset: storable(dataset),
         agentId: agent.id,
@@ -142,7 +166,7 @@ export class EvaluationRunStore {
     if (!isUuid(id)) return nothing;
     return this.#db.transaction(async (tx) => {
       const run = await lock(tx, id);
-      if (run?.status !== "running") return nothing;
+      if (run?.status !== "running" || !this.#sees(run)) return nothing;
       const store = new PostgresExecutionStore(tx);
       const wake: string[] = [];
       for (const { agent, judges } of (await readStates(tx, id)).values()) {
@@ -163,7 +187,7 @@ export class EvaluationRunStore {
   async get(id: string): Promise<EvaluationRunRecord | null> {
     if (!isUuid(id)) return null;
     const [run] = await this.#db.select().from(evaluationRuns).where(eq(evaluationRuns.id, id));
-    if (!run) return null;
+    if (!run || !this.#sees(run)) return null;
     const cases = grade(run.dataset, await readStates(this.#db, id));
     return { ...toSummary(run), dataset: run.dataset, counts: countResults(cases), cases };
   }
@@ -176,7 +200,12 @@ export class EvaluationRunStore {
     const runs = await this.#db
       .select()
       .from(evaluationRuns)
-      .where(datasetId === undefined ? undefined : eq(evaluationRuns.datasetId, datasetId))
+      .where(
+        and(
+          this.#inProject(),
+          datasetId === undefined ? undefined : eq(evaluationRuns.datasetId, datasetId),
+        ),
+      )
       .orderBy(desc(evaluationRuns.createdAt))
       .limit(limit);
     return runs.map(toSummary);
@@ -193,6 +222,7 @@ export class EvaluationRunStore {
       .from(evaluationRuns)
       .where(
         and(
+          this.#inProject(),
           eq(evaluationRuns.datasetId, run.datasetId),
           eq(evaluationRuns.agentId, run.agentId),
           eq(evaluationRuns.status, "completed"),
@@ -214,6 +244,16 @@ export class EvaluationRunStore {
       .where(eq(evaluationRuns.status, "running"))
       .orderBy(asc(evaluationRuns.createdAt));
     return runs.map(({ id }) => id);
+  }
+
+  #inProject() {
+    return this.#projectId === undefined
+      ? undefined
+      : eq(evaluationRuns.projectId, this.#projectId);
+  }
+
+  #sees(run: RunRow): boolean {
+    return this.#projectId === undefined || run.projectId === this.#projectId;
   }
 }
 
@@ -239,7 +279,7 @@ async function advance(tx: Database, id: string): Promise<WorkflowChanges> {
     return nothing;
   }
 
-  const store = new PostgresExecutionStore(tx);
+  const store = new PostgresExecutionStore(tx, run.projectId);
   const started: string[] = [];
   for (const { caseId, check, input } of start) {
     const executionId = randomUUID();
@@ -281,7 +321,12 @@ async function end(
 const grade = ({ cases }: Dataset, states: EvaluationStates) =>
   cases.map((definition) => gradeCase(definition, states.get(definition.id)));
 
-function toSummary({ dataset: _dataset, agent: _agent, ...run }: RunRow): EvaluationRunSummary {
+function toSummary({
+  projectId: _project,
+  dataset: _dataset,
+  agent: _agent,
+  ...run
+}: RunRow): EvaluationRunSummary {
   return run;
 }
 

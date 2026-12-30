@@ -5,11 +5,11 @@ import { agents, agentVersions } from "./schema.js";
 import { storable } from "./storable.js";
 
 /** Returns the agent's latest version, first adding one if the definition has changed. */
-export async function saveAgentVersion(tx: Database, agent: AgentDefinition) {
+export async function saveAgentVersion(tx: Database, projectId: string, agent: AgentDefinition) {
   const definition = storable(agent);
-  await tx.insert(agents).values({ id: agent.id }).onConflictDoNothing();
+  await tx.insert(agents).values({ projectId, id: agent.id }).onConflictDoNothing();
   // Locks the agent so that concurrent executions cannot claim the same version number.
-  await tx.select().from(agents).where(eq(agents.id, agent.id)).for("update");
+  await tx.select().from(agents).where(isAgent(projectId, agent.id)).for("update");
 
   const [latest] = await tx
     .select({
@@ -17,29 +17,45 @@ export async function saveAgentVersion(tx: Database, agent: AgentDefinition) {
       unchanged: isDefinition(definition),
     })
     .from(agentVersions)
-    .where(eq(agentVersions.agentId, agent.id))
+    .where(isVersionOf(projectId, agent.id))
     .orderBy(desc(agentVersions.version))
     .limit(1);
   if (latest?.unchanged) return latest.version;
 
   const [created] = await tx
     .insert(agentVersions)
-    .values({ agentId: agent.id, version: (latest?.version.version ?? 0) + 1, definition })
+    .values({
+      projectId,
+      agentId: agent.id,
+      version: (latest?.version.version ?? 0) + 1,
+      definition,
+    })
     .returning();
   return created!;
 }
 
 /** Returns one version of the agent. Throws if it is not the given definition. */
-export async function findAgentVersion(tx: Database, agent: AgentDefinition, version: number) {
+export async function findAgentVersion(
+  tx: Database,
+  projectId: string,
+  agent: AgentDefinition,
+  version: number,
+) {
   const [found] = await tx
     .select({ version: agentVersions, unchanged: isDefinition(storable(agent)) })
     .from(agentVersions)
-    .where(and(eq(agentVersions.agentId, agent.id), eq(agentVersions.version, version)));
+    .where(and(isVersionOf(projectId, agent.id), eq(agentVersions.version, version)));
   if (!found?.unchanged) {
     throw new Error(`Version ${version} of agent "${agent.id}" is not this definition.`);
   }
   return found.version;
 }
+
+const isAgent = (projectId: string, id: string) =>
+  and(eq(agents.projectId, projectId), eq(agents.id, id));
+
+export const isVersionOf = (projectId: string, agentId: string) =>
+  and(eq(agentVersions.projectId, projectId), eq(agentVersions.agentId, agentId));
 
 /** jsonb equality ignores key order. */
 const isDefinition = (definition: AgentDefinition) =>

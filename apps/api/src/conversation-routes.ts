@@ -4,7 +4,7 @@ import type { ConversationStore } from "@agentweave/database";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AgentCatalog } from "./agent-catalog.js";
-import { ApiError, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
+import { ApiError, audit, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface ConversationOptions {
@@ -47,7 +47,9 @@ export function conversationRoutes({
   });
 
   app.delete("/:id", async (c) => {
-    if (!(await conversations.delete(c.req.param("id")))) throw notFound();
+    const id = c.req.param("id");
+    if (!(await conversations.delete(id))) throw notFound();
+    audit(c, "conversation.deleted", id);
     return c.body(null, 204);
   });
 

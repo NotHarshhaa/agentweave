@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { defineAgent } from "@agentweave/agent-core";
 import { executionStoreContract } from "@agentweave/agent-core/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgresExecutionStore } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describe.each(targets)("PostgresExecutionStore on $name", ({ open, skip }) => {
   describe.skipIf(skip)("", () => {

@@ -7,15 +7,18 @@ import {
 import type { RunQueue } from "@agentweave/agent-runtime";
 import { workflowQueue } from "@agentweave/agent-runtime/workflow";
 import {
+  BudgetStore,
   connectDatabase,
   EvaluationRunStore,
   McpServerStore,
   MemoryStore,
   PostgresExecutionStore,
+  TraceQueue,
   WorkflowRunStore,
 } from "@agentweave/database";
 import { ToolCatalog } from "@agentweave/mcp";
 import { MemoryLibrary, MemoryTools } from "@agentweave/memory";
+import { otlpOptionsFrom, startTraceExport } from "@agentweave/observability";
 import { createEmbedder } from "@agentweave/providers";
 import { providers, tools as registry } from "@agentweave/registries";
 import { definePlugin } from "nitro";
@@ -29,10 +32,14 @@ import { setWorkerServices } from "../../worker-services";
 export default definePlugin(() => {
   const { db } = connectDatabase(process.env.DATABASE_URL!);
   const store = new PostgresExecutionStore(db);
-  const tools = new MemoryTools({
-    library: new MemoryLibrary({ store: new MemoryStore(db), embed: createEmbedder(providers) }),
-    others: new ToolCatalog({ registry, servers: new McpServerStore(db) }),
-  });
+  const embed = createEmbedder(providers);
+  const sharedTools = new ToolCatalog({ registry, servers: new McpServerStore(db) });
+  /** Every project has memories of its own. */
+  const tools = (projectId: string) =>
+    new MemoryTools({
+      library: new MemoryLibrary({ store: new MemoryStore(db, projectId), embed }),
+      others: sharedTools,
+    });
   const queue = (async () => workflowQueue(await getWorld()))();
   // Reported below, where the worker stops.
   queue.catch(() => {});
@@ -47,11 +54,20 @@ export default definePlugin(() => {
     new EvaluationRuntime({ runs: new EvaluationRunStore(db), queue: lazyQueue, onError }),
   ];
   setWorkerServices({
-    steps: new DurableSteps({ store, providers, tools }),
+    steps: new DurableSteps({ store, providers, tools, budgets: new BudgetStore(db) }),
     advanceAfter: async (executionId) => {
       for (const group of groups) await group.advanceAfter(executionId);
     },
   });
+
+  const collector = otlpOptionsFrom(process.env);
+  if (collector) {
+    startTraceExport({
+      queue: new TraceQueue(db),
+      collector,
+      onError: (error) => console.error("Could not send traces. Trying again later.", error),
+    });
+  }
 
   void (async () => {
     const world = await getWorld();

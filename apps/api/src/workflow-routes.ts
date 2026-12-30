@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 import type { AgentCatalog } from "./agent-catalog.js";
-import { ApiError, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
+import { ApiError, audit, BASE, explainMissingTools, readBody, readQuery } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface WorkflowOptions {
@@ -47,6 +47,7 @@ export function workflowRoutes(
     if (!created) {
       throw new ApiError(409, "id_taken", `There is already a workflow "${definition.id}".`);
     }
+    audit(c, "workflow.created", created.id);
     return c.json(created, 201);
   });
 
@@ -58,11 +59,14 @@ export function workflowRoutes(
     }
     const updated = await store.update(definition);
     if (!updated) throw workflowNotFound();
+    audit(c, "workflow.updated", id);
     return c.json(updated);
   });
 
   app.delete("/:id", async (c) => {
-    if (!(await store.delete(c.req.param("id")))) throw workflowNotFound();
+    const id = c.req.param("id");
+    if (!(await store.delete(id))) throw workflowNotFound();
+    audit(c, "workflow.deleted", id);
     return c.body(null, 204);
   });
 
@@ -119,6 +123,7 @@ export function workflowRunRoutes({ runs, runtime }: WorkflowOptions): Hono<Env>
     const id = c.req.param("id");
     await find(id);
     await runtime.cancel(id);
+    audit(c, "workflow_run.cancelled", id);
     // It may have ended first, so the response says how it really ended.
     return c.json(await find(id));
   });

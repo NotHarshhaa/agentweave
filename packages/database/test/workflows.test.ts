@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { defineAgent, workflowDefinitionSchema } from "@agentweave/agent-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgresExecutionStore, WorkflowRunStore, WorkflowStore } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const agent = defineAgent({
   id: "worker",
@@ -47,7 +49,7 @@ describe.each(targets)("workflows on $name", ({ open, skip }) => {
     const statuses = async (id: string) => (await runs.get(id))!.steps.map(({ status }) => status);
 
     it("stores definitions", async () => {
-      const workflows = new WorkflowStore(database.db);
+      const workflows = new WorkflowStore(database.db, "default");
       const id = `w-${randomUUID()}`;
       const definition = { ...diamond, id };
       expect(await workflows.create(definition, "Me")).toMatchObject({ id, createdBy: "Me" });

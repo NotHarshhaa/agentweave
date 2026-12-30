@@ -1,8 +1,14 @@
 export * from "./api-keys.js";
+export * from "./audit.js";
+export * from "./budgets.js";
 export * from "./client.js";
 export * from "./conversations.js";
 export * from "./evaluations.js";
 export * from "./execution-store.js";
+export * from "./organizations.js";
+export * from "./prices.js";
+export * from "./trace-queue.js";
+export * from "./usage.js";
 export * from "./users.js";
 export * from "./workflows.js";
 export * as schema from "./schema.js";

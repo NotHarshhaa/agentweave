@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { DEFAULT_ORGANIZATION_ID } from "@agentweave/agent-core";
 import type { InviteRecord, UserRecord, UserRole } from "@agentweave/agent-core";
 import { and, asc, eq, gt, isNull, lt, ne } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
-import { invites, sessions, users } from "./schema.js";
+import { invites, organizationMembers, sessions, users } from "./schema.js";
 import { createToken, hashToken } from "./tokens.js";
 import { isUuid } from "./uuid.js";
 
@@ -25,6 +26,8 @@ const inviteColumns = {
   id: invites.id,
   role: invites.role,
   userId: invites.userId,
+  organizationId: invites.organizationId,
+  organizationRole: invites.organizationRole,
   createdBy: invites.createdBy,
   createdAt: invites.createdAt,
   expiresAt: invites.expiresAt,
@@ -47,12 +50,17 @@ export class UserStore {
     this.#db = db;
   }
 
-  /** The returned `token` is not available again. */
+  /**
+   * A link with which somebody can join, by default as a member of the default organization. The
+   * returned `token` is not available again.
+   */
   async createInvite(
     role: UserRole,
     createdBy: string,
+    organizationId: string = DEFAULT_ORGANIZATION_ID,
+    organizationRole: UserRole = role,
   ): Promise<{ invite: InviteRecord; token: string }> {
-    return this.#insertInvite({ role, createdBy, userId: null });
+    return this.#insertInvite({ role, createdBy, userId: null, organizationId, organizationRole });
   }
 
   /** A link with which an existing user can set a new password. Null if there is no such user. */
@@ -62,10 +70,17 @@ export class UserStore {
   ): Promise<{ invite: InviteRecord; token: string } | null> {
     const user = await this.get(userId);
     if (!user || user.disabledAt) return null;
-    return this.#insertInvite({ role: user.role, createdBy, userId });
+    const { role } = user;
+    return this.#insertInvite({
+      role,
+      createdBy,
+      userId,
+      organizationId: null,
+      organizationRole: null,
+    });
   }
 
-  async #insertInvite(values: Pick<InviteRecord, "createdBy" | "role" | "userId">) {
+  async #insertInvite(values: Omit<InviteRecord, "createdAt" | "expiresAt" | "id">) {
     const token = createToken("awi");
     const [invite] = await this.#db
       .insert(invites)
@@ -122,6 +137,12 @@ export class UserStore {
         .insert(users)
         .values({ id: randomUUID(), email, name, role: invite.role, passwordHash })
         .returning(userColumns);
+      const { organizationId, organizationRole } = invite;
+      if (organizationId && organizationRole) {
+        await tx
+          .insert(organizationMembers)
+          .values({ organizationId, userId: created!.id, role: organizationRole });
+      }
       return startSession(tx, created!);
     });
   }

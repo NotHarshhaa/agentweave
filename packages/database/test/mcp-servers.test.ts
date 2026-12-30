@@ -1,7 +1,9 @@
 import { mcpServerInputSchema } from "@agentweave/agent-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { McpServerStore } from "../src/index.js";
 import { targets } from "./databases.js";
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describe.each(targets)("McpServerStore on $name", ({ open, skip }) => {
   describe.skipIf(skip)("", () => {

@@ -138,6 +138,7 @@ export type ExecutionEventType = ExecutionEvent["type"];
 
 export interface ExecutionRecord {
   id: string;
+  projectId: string;
   agentId: string;
   /** Version of the agent definition this execution ran with. */
   agentVersion: number;
@@ -153,6 +154,8 @@ export interface ExecutionRecord {
   /** Nobody is there to approve tool calls, so those that need approval are refused. */
   unattended: boolean;
   usage: TokenUsage;
+  /** What its model calls cost, in US dollars. Null if the model has no price. */
+  cost: number | null;
   /** Sequence of the last recorded event, or 0 when there are none. */
   lastSequence: number;
   /** The latest step to start, and its latest attempt. */

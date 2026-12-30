@@ -4,41 +4,46 @@ import type {
   ManagedAgentRecord,
 } from "@agentweave/agent-core";
 import { and, asc, desc, eq } from "drizzle-orm";
-import { saveAgentVersion } from "./agent-versions.js";
+import { isVersionOf, saveAgentVersion } from "./agent-versions.js";
 import type { Database } from "./client.js";
 import { agents, agentVersions, managedAgents } from "./schema.js";
 import { storable } from "./storable.js";
 
-/** Agents that people edit while the system runs. */
+/** Agents of one project that people edit while the system runs. */
 export class ManagedAgentStore {
   readonly #db: Database;
+  readonly #projectId: string;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   /** Adds an agent that is not published yet. Returns null if the id is taken. */
   async create(definition: AgentDefinition, createdBy: string): Promise<ManagedAgentRecord | null> {
     const { id } = definition;
+    const projectId = this.#projectId;
     return this.#db.transaction(async (tx) => {
       // The id may have versions already, from a deleted agent or one in code. They stay as they are.
-      await tx.insert(agents).values({ id }).onConflictDoNothing();
+      await tx.insert(agents).values({ projectId, id }).onConflictDoNothing();
       const created = await tx
         .insert(managedAgents)
-        .values({ id, draft: storable(definition), createdBy })
+        .values({ projectId, id, draft: storable(definition), createdBy })
         .onConflictDoNothing()
         .returning({ id: managedAgents.id });
-      return created.length > 0 ? find(tx, id) : null;
+      return created.length > 0 ? this.#find(tx, id) : null;
     });
   }
 
   async get(id: string): Promise<ManagedAgentRecord | null> {
-    return find(this.#db, id);
+    return this.#find(this.#db, id);
   }
 
   /** In the order of their ids. */
   async list(): Promise<ManagedAgentRecord[]> {
-    const rows = await select(this.#db).orderBy(asc(managedAgents.id));
+    const rows = await select(this.#db)
+      .where(eq(managedAgents.projectId, this.#projectId))
+      .orderBy(asc(managedAgents.id));
     return rows.map(toRecord);
   }
 
@@ -48,26 +53,19 @@ export class ManagedAgentStore {
     await this.#db
       .update(managedAgents)
       .set({ draft: storable(definition), updatedAt: new Date() })
-      .where(eq(managedAgents.id, id));
-    return find(this.#db, id);
+      .where(this.#is(id));
+    return this.#find(this.#db, id);
   }
 
   /** Makes the draft what everyone runs. Returns null if there is no such agent. */
   async publish(id: string): Promise<ManagedAgentRecord | null> {
     return this.#db.transaction(async (tx) => {
       // Locked, so that the draft cannot change between reading and publishing it.
-      const [agent] = await tx
-        .select()
-        .from(managedAgents)
-        .where(eq(managedAgents.id, id))
-        .for("update");
+      const [agent] = await tx.select().from(managedAgents).where(this.#is(id)).for("update");
       if (!agent) return null;
-      const { version } = await saveAgentVersion(tx, agent.draft);
-      await tx
-        .update(managedAgents)
-        .set({ publishedVersion: version })
-        .where(eq(managedAgents.id, id));
-      return find(tx, id);
+      const { version } = await saveAgentVersion(tx, this.#projectId, agent.draft);
+      await tx.update(managedAgents).set({ publishedVersion: version }).where(this.#is(id));
+      return this.#find(tx, id);
     });
   }
 
@@ -80,7 +78,7 @@ export class ManagedAgentStore {
         createdAt: agentVersions.createdAt,
       })
       .from(agentVersions)
-      .where(eq(agentVersions.agentId, id))
+      .where(isVersionOf(this.#projectId, id))
       .orderBy(desc(agentVersions.version))
       .limit(limit);
   }
@@ -89,9 +87,18 @@ export class ManagedAgentStore {
   async delete(id: string): Promise<boolean> {
     const deleted = await this.#db
       .delete(managedAgents)
-      .where(eq(managedAgents.id, id))
+      .where(this.#is(id))
       .returning({ id: managedAgents.id });
     return deleted.length > 0;
+  }
+
+  #is(id: string) {
+    return and(eq(managedAgents.projectId, this.#projectId), eq(managedAgents.id, id));
+  }
+
+  async #find(db: Database, id: string): Promise<ManagedAgentRecord | null> {
+    const [row] = await select(db).where(this.#is(id));
+    return row ? toRecord(row) : null;
   }
 }
 
@@ -102,21 +109,17 @@ function select(db: Database) {
     .leftJoin(
       agentVersions,
       and(
+        eq(agentVersions.projectId, managedAgents.projectId),
         eq(agentVersions.agentId, managedAgents.id),
         eq(agentVersions.version, managedAgents.publishedVersion),
       ),
     );
 }
 
-async function find(db: Database, id: string): Promise<ManagedAgentRecord | null> {
-  const [row] = await select(db).where(eq(managedAgents.id, id));
-  return row ? toRecord(row) : null;
-}
-
 type Row = Awaited<ReturnType<typeof select>>[number];
 
 function toRecord({ agent, published }: Row): ManagedAgentRecord {
-  const { publishedVersion: _publishedVersion, ...rest } = agent;
+  const { projectId: _projectId, publishedVersion: _publishedVersion, ...rest } = agent;
   return {
     ...rest,
     published: published && { version: published.version, definition: published.definition },

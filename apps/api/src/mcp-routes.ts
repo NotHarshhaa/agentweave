@@ -2,7 +2,7 @@ import { mcpServerInputSchema } from "@agentweave/agent-core";
 import type { McpServerInput, McpToolRecord } from "@agentweave/agent-core";
 import type { McpServerStore } from "@agentweave/database";
 import { Hono } from "hono";
-import { ApiError, readBody, requireAdmin } from "./http.js";
+import { ApiError, audit, readBody, requireAdmin } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface McpOptions {
@@ -28,6 +28,7 @@ export function mcpRoutes({ store, readTools }: McpOptions): Hono<Env> {
     if (await store.get(server.id)) throw taken();
     const created = await store.create(server, await read(server));
     if (!created) throw taken();
+    audit(c, "mcp_server.added", server.id, { url: withoutQuery(server.url) });
     return c.json(created, 201);
   });
 
@@ -37,11 +38,14 @@ export function mcpRoutes({ store, readTools }: McpOptions): Hono<Env> {
     if (!server) throw missing();
     const updated = await store.updateTools(server.id, await read(server));
     if (!updated) throw missing();
+    audit(c, "mcp_server.synced", server.id, { tools: updated.tools.length });
     return c.json(updated);
   });
 
   app.delete("/:id", async (c) => {
-    if (!(await store.delete(c.req.param("id")))) throw missing();
+    const id = c.req.param("id");
+    if (!(await store.delete(id))) throw missing();
+    audit(c, "mcp_server.removed", id);
     return c.body(null, 204);
   });
 
@@ -56,3 +60,6 @@ export function mcpRoutes({ store, readTools }: McpOptions): Hono<Env> {
 
   return app;
 }
+
+/** Some addresses hold a secret in the part that is left out, or as a password. */
+const withoutQuery = (url: string) => new URL(url).origin + new URL(url).pathname;

@@ -6,7 +6,7 @@ import type {
   ConversationTurnRecord,
   NewExecution,
 } from "@agentweave/agent-core";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { PostgresExecutionStore } from "./execution-store.js";
 import { conversations, conversationTurns, executions } from "./schema.js";
@@ -20,33 +20,38 @@ export interface NewTurn extends Pick<NewExecution, "agent" | "agentVersion"> {
 
 const TITLE_LENGTH = 80;
 
-/** Conversations with agents. Each message is answered by an execution of its own. */
+const { projectId: _projectId, ...columns } = getTableColumns(conversations);
+
+/** The conversations of one project. Each message is answered by an execution of its own. */
 export class ConversationStore {
   readonly #db: Database;
+  readonly #projectId: string;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   async create(agentId: string, createdBy: string): Promise<ConversationRecord> {
     const [created] = await this.#db
       .insert(conversations)
-      .values({ id: randomUUID(), agentId, title: "", createdBy })
-      .returning();
+      .values({ id: randomUUID(), projectId: this.#projectId, agentId, title: "", createdBy })
+      .returning(columns);
     return { ...created!, turns: [] };
   }
 
   async get(id: string): Promise<ConversationRecord | null> {
     if (!isUuid(id)) return null;
-    const [found] = await this.#db.select().from(conversations).where(eq(conversations.id, id));
+    const [found] = await this.#db.select(columns).from(conversations).where(this.#is(id));
     return found ? { ...found, turns: await readTurns(this.#db, id) } : null;
   }
 
   /** The most recently used first. */
   async list(limit = 50): Promise<ConversationSummary[]> {
     return this.#db
-      .select()
+      .select(columns)
       .from(conversations)
+      .where(eq(conversations.projectId, this.#projectId))
       .orderBy(desc(conversations.updatedAt))
       .limit(limit);
   }
@@ -56,7 +61,7 @@ export class ConversationStore {
     if (!isUuid(id)) return false;
     const deleted = await this.#db
       .delete(conversations)
-      .where(eq(conversations.id, id))
+      .where(this.#is(id))
       .returning({ id: conversations.id });
     return deleted.length > 0;
   }
@@ -75,7 +80,7 @@ export class ConversationStore {
       const [conversation] = await tx
         .select()
         .from(conversations)
-        .where(eq(conversations.id, conversationId))
+        .where(this.#is(conversationId))
         .for("update");
       if (!conversation) return null;
       const turns = await readTurns(tx, conversationId, 2 * MAX_HISTORY_TURNS);
@@ -83,7 +88,7 @@ export class ConversationStore {
       if (last && !isTerminalStatus(last.status)) return "busy";
 
       const history = buildHistory(turns);
-      const { id } = await new PostgresExecutionStore(tx).createExecution({
+      const { id } = await new PostgresExecutionStore(tx, this.#projectId).createExecution({
         id: randomUUID(),
         ...agent,
         input: { prompt, ...(history.length > 0 && { history }) },
@@ -98,6 +103,10 @@ export class ConversationStore {
         .where(eq(conversations.id, conversationId));
       return { executionId: id };
     });
+  }
+
+  #is(id: string) {
+    return and(eq(conversations.projectId, this.#projectId), eq(conversations.id, id));
   }
 }
 

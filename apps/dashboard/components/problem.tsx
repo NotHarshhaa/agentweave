@@ -9,6 +9,10 @@ const help: Record<ApiProblem, { title: string; text: string; commands?: string[
     text: "Start the worker and the API in two terminals, then reload this page. If the API runs somewhere else, set AGENTWEAVE_API_URL in .env.",
     commands: ["pnpm worker", "pnpm api"],
   },
+  no_project: {
+    title: "No project yet",
+    text: "You are not in an organization with a project. Ask an admin to add you, or to create one.",
+  },
   not_found: { title: "Not found", text: "The API does not know this address." },
   failed: {
     title: "The API could not answer",

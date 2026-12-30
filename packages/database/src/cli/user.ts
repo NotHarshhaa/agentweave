@@ -1,5 +1,6 @@
 import { userRoles } from "@agentweave/agent-core";
 import type { UserRole } from "@agentweave/agent-core";
+import { AuditLog } from "../audit.js";
 import { connectDatabase } from "../client.js";
 import { UserStore } from "../users.js";
 
@@ -29,14 +30,27 @@ const link = (token: string) => `${dashboard}/join#${token}`;
 
 const database = connectDatabase(url);
 const users = new UserStore(database.db);
+const audit = (action: string, target: string, organizationId: string | null, role: UserRole) =>
+  new AuditLog(database.db).record([
+    {
+      actor: { type: "system", id: null, name: "Command line" },
+      action,
+      target,
+      organizationId,
+      projectId: null,
+      details: { role },
+    },
+  ]);
 try {
   if (command === "invite") {
-    const { token } = await users.createInvite(argument as UserRole, "Command line");
+    const { token, invite } = await users.createInvite(argument as UserRole, "Command line");
+    await audit("invite.created", invite.id, invite.organizationId, invite.role);
     console.log(`Open this link to join. It works once, for 7 days:\n\n${link(token)}\n`);
   } else if (command === "reset") {
     const user = (await users.list()).find(({ email }) => email === argument.toLowerCase());
     const reset = user && (await users.createPasswordReset(user.id, "Command line"));
     if (reset) {
+      await audit("user.reset_link_created", user.id, null, user.role);
       console.log(`Open this link to set a new password. It works once:\n\n${link(reset.token)}\n`);
     } else {
       console.error("There is no active user with that email address. See: pnpm user list");

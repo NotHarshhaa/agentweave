@@ -97,12 +97,10 @@ const built = [
   "Multi-agent workflows and human approval",
   "Conversations and semantic memory",
   "Evaluation datasets and regression tests",
-];
-const planned = [
   "Tracing, cost tracking and budgets",
-  "Organizations and audit logs",
-  "Docker, Kubernetes and Vercel deployment",
+  "Organizations, projects and audit logs",
 ];
+const planned = ["Docker, Kubernetes and Vercel deployment"];
 
 export default function HomePage() {
   return (
@@ -160,7 +158,7 @@ export default function HomePage() {
         <Section
           id="architecture"
           title="Where it is going"
-          intro="This is the planned architecture, not what you can run today. The runtime, worker, HTTP API, tools, memory, evaluation, storage and dashboard are built. The other parts are still to come."
+          intro="This is the planned architecture, not what you can run today. The runtime, worker, HTTP API, tools, memory, evaluation, governance, tracing, storage and dashboard are built. The other parts are still to come."
         >
           <div className="overflow-x-auto rounded-xl border p-4 md:p-8">
             {[

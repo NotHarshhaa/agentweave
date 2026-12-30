@@ -5,7 +5,9 @@ import {
   approvalResolved,
   applyExecutionEvent,
   assertAttemptMayAppend,
+  costOf,
   decisionFields,
+  DEFAULT_PROJECT_ID,
   DEFAULT_EXECUTION_LIMIT,
   executionEventSchema,
   ExecutionNotFoundError,
@@ -34,24 +36,32 @@ import type {
   ToolInvocationRecord,
 } from "@agentweave/agent-core";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Database } from "./client.js";
 import {
   agentVersions,
   approvals,
   executionEvents,
   executions,
+  modelCalls,
+  modelPrices,
   toolInvocations,
 } from "./schema.js";
 import { findAgentVersion, saveAgentVersion } from "./agent-versions.js";
 import { storable } from "./storable.js";
 import { isUuid } from "./uuid.js";
 
-/** Stores executions in PostgreSQL. */
+/**
+ * Stores executions in PostgreSQL. With a project, it only sees the executions of that project.
+ * Without one, it sees all, as the worker needs, and new ones go to the default project.
+ */
 export class PostgresExecutionStore implements ExecutionStore {
   readonly #db: Database;
+  readonly #projectId: string | undefined;
 
-  constructor(db: Database) {
+  constructor(db: Database, projectId?: string) {
     this.#db = db;
+    this.#projectId = projectId;
   }
 
   async createExecution({
@@ -63,15 +73,17 @@ export class PostgresExecutionStore implements ExecutionStore {
     durable = false,
     unattended = false,
   }: NewExecution): Promise<ExecutionRecord> {
+    const projectId = this.#projectId ?? DEFAULT_PROJECT_ID;
     return this.#db.transaction(async (tx) => {
       const version =
         agentVersion === undefined
-          ? await saveAgentVersion(tx, agent)
-          : await findAgentVersion(tx, agent, agentVersion);
+          ? await saveAgentVersion(tx, projectId, agent)
+          : await findAgentVersion(tx, projectId, agent, agentVersion);
       const [execution] = await tx
         .insert(executions)
         .values({
           id,
+          projectId,
           agentVersionId: version.id,
           status: "queued",
           input: storable(input),
@@ -81,7 +93,7 @@ export class PostgresExecutionStore implements ExecutionStore {
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
         })
         .returning();
-      return toExecutionRecord({ execution: execution!, version });
+      return toExecutionRecord({ execution: execution!, version, cost: null });
     });
   }
 
@@ -177,7 +189,10 @@ export class PostgresExecutionStore implements ExecutionStore {
 
   async getApproval(approvalId: string): Promise<ApprovalRecord | null> {
     if (!isUuid(approvalId)) return null;
-    const [row] = await this.#db.select().from(approvals).where(eq(approvals.id, approvalId));
+    const [row] = await this.#db
+      .select()
+      .from(approvals)
+      .where(and(eq(approvals.id, approvalId), this.#isVisible(approvals.executionId)));
     return row ?? null;
   }
 
@@ -192,6 +207,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       .from(approvals)
       .where(
         and(
+          this.#isVisible(approvals.executionId),
           executionId === undefined ? undefined : eq(approvals.executionId, executionId),
           status === undefined ? undefined : eq(approvals.status, status),
         ),
@@ -214,7 +230,7 @@ export class PostgresExecutionStore implements ExecutionStore {
 
   async getExecution(executionId: string): Promise<ExecutionRecord | null> {
     if (!isUuid(executionId)) return null;
-    const [row] = await selectExecutions(this.#db).where(eq(executions.id, executionId));
+    const [row] = await selectExecutions(this.#db).where(this.#is(executionId));
     return row ? toExecutionRecord(row) : null;
   }
 
@@ -227,6 +243,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     const rows = await selectExecutions(this.#db)
       .where(
         and(
+          this.#inProject(),
           agentId === undefined ? undefined : eq(agentVersions.agentId, agentId),
           status === undefined ? undefined : eq(executions.status, status),
           unattended === undefined ? undefined : eq(executions.unattended, unattended),
@@ -274,6 +291,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       .where(
         and(
           eq(executionEvents.executionId, executionId),
+          this.#isVisible(executionEvents.executionId),
           gt(executionEvents.sequence, afterSequence),
         ),
       )
@@ -288,9 +306,31 @@ export class PostgresExecutionStore implements ExecutionStore {
     const rows = await this.#db
       .select()
       .from(toolInvocations)
-      .where(eq(toolInvocations.executionId, executionId))
+      .where(
+        and(
+          eq(toolInvocations.executionId, executionId),
+          this.#isVisible(toolInvocations.executionId),
+        ),
+      )
       .orderBy(asc(toolInvocations.sequence));
     return rows.map(toToolInvocation);
+  }
+
+  #inProject() {
+    return this.#projectId === undefined ? undefined : eq(executions.projectId, this.#projectId);
+  }
+
+  #is(executionId: string) {
+    return and(eq(executions.id, executionId), this.#inProject());
+  }
+
+  /** For rows of other tables, which belong to the project of their execution. */
+  #isVisible(executionId: AnyPgColumn) {
+    if (this.#projectId === undefined) return undefined;
+    return inArray(
+      executionId,
+      this.#db.select({ id: executions.id }).from(executions).where(this.#inProject()),
+    );
   }
 
   /** Runs `change` while no other writer can touch the execution, and undoes it if it throws. */
@@ -300,7 +340,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   ): Promise<T> {
     return this.#db.transaction(async (tx) => {
       const [row] = await selectExecutions(tx)
-        .where(eq(executions.id, executionId))
+        .where(this.#is(executionId))
         .for("update", { of: executions });
       if (!row) throw new ExecutionNotFoundError(executionId);
       return change(tx, toExecutionRecord(row));
@@ -315,7 +355,7 @@ async function append(
   events: readonly ExecutionEvent[],
 ): Promise<ExecutionRecord> {
   if (events.length === 0) return execution;
-  const record = events.reduce(applyExecutionEvent, execution);
+  let record = events.reduce(applyExecutionEvent, execution);
 
   await tx
     .insert(executionEvents)
@@ -323,6 +363,8 @@ async function append(
   for (const event of events) {
     await applyToolEvent(tx, event);
     await applyApprovalEvent(tx, event);
+    const cost = await recordModelCall(tx, execution, event);
+    if (cost !== null) record = { ...record, cost: (record.cost ?? 0) + cost };
   }
   if (isTerminalStatus(record.status)) {
     await tx
@@ -356,6 +398,35 @@ async function append(
   return record;
 }
 
+/** Notes what an answer used and, if its model has a price, what it cost. */
+async function recordModelCall(
+  tx: Database,
+  { id: executionId, projectId, agentId, agent }: ExecutionRecord,
+  event: ExecutionEvent,
+): Promise<number | null> {
+  if (event.type !== "agent.step.completed") return null;
+  const { provider, modelId } = agent.model;
+  const { usage } = event.data;
+  const [price] = await tx
+    .select()
+    .from(modelPrices)
+    .where(and(eq(modelPrices.provider, provider), eq(modelPrices.modelId, modelId)));
+  const cost = price ? costOf(usage, price) : null;
+  await tx.insert(modelCalls).values({
+    executionId,
+    sequence: event.sequence,
+    projectId,
+    agentId,
+    provider,
+    modelId,
+    inputTokens: Math.round(usage.inputTokens),
+    outputTokens: Math.round(usage.outputTokens),
+    cost,
+    at: new Date(event.timestamp),
+  });
+  return cost;
+}
+
 async function findInvocation(
   tx: Database,
   executionId: string,
@@ -381,7 +452,13 @@ function toToolInvocation(row: typeof toolInvocations.$inferSelect): ToolInvocat
 
 function selectExecutions(db: Database) {
   return db
-    .select({ execution: executions, version: agentVersions })
+    .select({
+      execution: executions,
+      version: agentVersions,
+      cost: sql<
+        number | null
+      >`(select sum(${modelCalls.cost}) from ${modelCalls} where ${modelCalls.executionId} = ${executions.id})`,
+    })
     .from(executions)
     .innerJoin(agentVersions, eq(executions.agentVersionId, agentVersions.id))
     .$dynamic();
@@ -390,13 +467,16 @@ function selectExecutions(db: Database) {
 function toExecutionRecord({
   execution,
   version,
+  cost,
 }: {
   execution: typeof executions.$inferSelect;
   version: typeof agentVersions.$inferSelect;
+  cost: number | null;
 }): ExecutionRecord {
-  const { agentVersionId, ...fields } = execution;
+  const { agentVersionId: _version, traceExportedAt: _exported, ...fields } = execution;
   return {
     ...fields,
+    cost,
     agentId: version.agentId,
     agentVersion: version.version,
     agent: version.definition,

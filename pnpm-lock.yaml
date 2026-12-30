@@ -325,6 +325,9 @@ importers:
       '@agentweave/memory':
         specifier: workspace:*
         version: link:../../packages/memory
+      '@agentweave/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@agentweave/providers':
         specifier: workspace:*
         version: link:../../packages/providers
@@ -465,6 +468,9 @@ importers:
       '@agentweave/memory':
         specifier: workspace:*
         version: link:../../packages/memory
+      '@agentweave/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@agentweave/providers':
         specifier: workspace:*
         version: link:../../packages/providers
@@ -608,6 +614,12 @@ importers:
       '@agentweave/database':
         specifier: workspace:*
         version: link:../database
+
+  packages/observability:
+    dependencies:
+      '@agentweave/agent-core':
+        specifier: workspace:*
+        version: link:../agent-core
 
   packages/providers:
     dependencies:

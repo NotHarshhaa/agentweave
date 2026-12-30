@@ -18,7 +18,7 @@ let library: MemoryLibrary;
 beforeAll(async () => {
   database = await openPglite();
   await database.migrate();
-  store = new MemoryStore(database.db);
+  store = new MemoryStore(database.db, "default");
   library = new MemoryLibrary({ store, embed });
 }, 60_000);
 afterAll(() => database.close());

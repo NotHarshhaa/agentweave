@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import {
   AttemptSupersededError,
+  BudgetExhaustedError,
   defineAgent,
   InMemoryExecutionStore,
 } from "@agentweave/agent-core";
-import type { AgentDefinitionInput, ExecutionEvent, ToolWork } from "@agentweave/agent-core";
+import type {
+  AgentDefinitionInput,
+  BudgetGuard,
+  BudgetRecord,
+  ExecutionEvent,
+  ToolWork,
+} from "@agentweave/agent-core";
 import { createDefaultProviderRegistry, UnknownProviderError } from "@agentweave/providers";
 import {
   calculatorTool,
@@ -678,4 +685,62 @@ it("reminds the model of what was said before", async () => {
     ["assistant", "Hello"],
     ["user", "Who am I?"],
   ]);
+});
+
+describe("budgets and projects", () => {
+  const budget: BudgetRecord = {
+    id: randomUUID(),
+    organizationId: "default",
+    projectId: "default",
+    agentId: null,
+    period: "month",
+    limit: 5,
+    spent: 5.123,
+    createdBy: "Me",
+    createdAt: new Date(),
+  };
+
+  it("stops a run before the model call for which there is no money left", async () => {
+    const model = mockModel(toolCall("calculator", sum), text(["42"]));
+    const store = new InMemoryExecutionStore();
+    const providers = providersFor(model);
+    const tools = vi.fn(() => new ToolRegistry().register(calculatorTool));
+    const findExhausted = vi
+      .fn<BudgetGuard["findExhausted"]>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(budget);
+    const steps = new DurableSteps({ store, providers, tools, budgets: { findExhausted } });
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent(agent),
+      input,
+      metadata: {},
+    });
+    await runDurableLoop(id, steps, neverWait);
+    expect(await store.getExecution(id)).toMatchObject({
+      status: "failed",
+      error: {
+        code: "budget_exhausted",
+        message: 'The monthly budget of $5 for the project "default" is used up ($5.12 spent).',
+      },
+    });
+    expect(model.doStreamCalls).toHaveLength(1);
+    expect(findExhausted).toHaveBeenCalledWith("default", "test-agent");
+    expect(tools).toHaveBeenCalledWith("default");
+  });
+
+  it("starts nothing when there is no money left", async () => {
+    const store = new InMemoryExecutionStore();
+    const startRun = vi.fn(async () => {});
+    const runtime = new DurableRuntime({
+      store,
+      providers: providersFor(mockModel()),
+      tools: new ToolRegistry().register(calculatorTool),
+      startRun,
+      findExhaustedBudget: async () => budget,
+    });
+    await expect(runtime.start({ agent, input })).rejects.toThrow(BudgetExhaustedError);
+    expect(await store.listExecutions()).toEqual([]);
+    expect(startRun).not.toHaveBeenCalled();
+  });
 });

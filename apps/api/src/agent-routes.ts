@@ -12,7 +12,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 import type { AgentCatalog, CatalogEntry } from "./agent-catalog.js";
-import { ApiError, BASE, explainMissingTools, readBody } from "./http.js";
+import { ApiError, audit, BASE, explainMissingTools, readBody } from "./http.js";
 import type { Env } from "./http.js";
 
 export interface AgentRoutesOptions {
@@ -57,6 +57,7 @@ export function agentRoutes({ catalog, tools, providers, runtime }: AgentRoutesO
     if (catalog.isInCode(definition.id) || definition.id === JUDGE_AGENT_ID) throw taken;
     const created = await catalog.managed.create(definition, c.get("caller").name);
     if (!created) throw taken;
+    audit(c, "agent.created", created.id);
     return c.json(created, 201);
   });
 
@@ -71,6 +72,7 @@ export function agentRoutes({ catalog, tools, providers, runtime }: AgentRoutesO
     }
     const updated = await catalog.managed.updateDraft(definition);
     if (!updated) throw agentNotFound();
+    audit(c, "agent.draft_saved", id);
     return c.json(updated);
   });
 
@@ -80,6 +82,7 @@ export function agentRoutes({ catalog, tools, providers, runtime }: AgentRoutesO
     await checkDefinition(draft);
     const published = await catalog.managed.publish(id);
     if (!published) throw agentNotFound();
+    audit(c, "agent.published", id, { version: published.published?.version ?? null });
     return c.json(published);
   });
 
@@ -98,6 +101,7 @@ export function agentRoutes({ catalog, tools, providers, runtime }: AgentRoutesO
   app.delete("/:id", async (c) => {
     const { id } = await findManaged(c.req.param("id"));
     if (!(await catalog.managed.delete(id))) throw agentNotFound();
+    audit(c, "agent.deleted", id);
     return c.body(null, 204);
   });
 

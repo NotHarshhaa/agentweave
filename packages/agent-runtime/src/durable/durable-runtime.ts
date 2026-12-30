@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { agentDefinitionSchema, executionInputSchema } from "@agentweave/agent-core";
+import {
+  agentDefinitionSchema,
+  BudgetExhaustedError,
+  executionInputSchema,
+} from "@agentweave/agent-core";
 import type {
   AgentDefinition,
   AgentDefinitionInput,
   ApprovalDecision,
   ApprovalRecord,
+  BudgetRecord,
   ExecutionRecord,
   ExecutionStore,
 } from "@agentweave/agent-core";
@@ -30,6 +35,8 @@ export interface DurableRuntimeOptions {
   startRun: (executionId: string) => Promise<void>;
   /** Tells a run that waits for a person to look again. See `connectWorkflow`. */
   wakeRun?: (executionId: string) => Promise<void>;
+  /** Finds a budget that is used up. The worker checks too, but this way nothing is started. */
+  findExhaustedBudget?: (agentId: string) => Promise<BudgetRecord | null>;
 }
 
 /**
@@ -42,6 +49,7 @@ export class DurableRuntime implements AgentRuntime {
   readonly #tools: ToolSource;
   readonly #startRun: (executionId: string) => Promise<void>;
   readonly #wakeRun: (executionId: string) => Promise<void>;
+  readonly #findExhaustedBudget: (agentId: string) => Promise<BudgetRecord | null>;
 
   constructor({
     store,
@@ -49,12 +57,14 @@ export class DurableRuntime implements AgentRuntime {
     tools = new ToolRegistry(),
     startRun,
     wakeRun = async () => {},
+    findExhaustedBudget = async () => null,
   }: DurableRuntimeOptions) {
     this.#store = store;
     this.#providers = providers;
     this.#tools = tools;
     this.#startRun = startRun;
     this.#wakeRun = wakeRun;
+    this.#findExhaustedBudget = findExhaustedBudget;
   }
 
   /** Returns the full definition of an agent, or rejects if it cannot run here. */
@@ -66,6 +76,8 @@ export class DurableRuntime implements AgentRuntime {
       throw new UnknownProviderError(agent.model.provider, known);
     }
     await this.#tools.resolve(agent.tools);
+    const exhausted = await this.#findExhaustedBudget(agent.id);
+    if (exhausted) throw new BudgetExhaustedError(exhausted);
     return agent;
   }
 

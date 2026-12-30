@@ -1,12 +1,15 @@
 import "server-only";
 import type { EvaluationComparison } from "@agentweave/agent-core";
 import { redirect } from "next/navigation";
-import { getSessionToken } from "./session";
+import { cache } from "react";
+import { getChosenProject, getSessionToken } from "./session";
 import type {
   Agent,
   AgentVersion,
   ApiKey,
   Approval,
+  AuditEvent,
+  Budget,
   Conversation,
   ConversationSummary,
   Dataset,
@@ -19,9 +22,13 @@ import type {
   Me,
   Memory,
   MemoryDetails,
+  Organization,
+  Prices,
   Run,
   RunSummary,
   ToolSummary,
+  Trace,
+  Usage,
   User,
   Workflow,
   WorkflowRun,
@@ -30,15 +37,20 @@ import type {
 const BASE_URL = (process.env.AGENTWEAVE_API_URL || "http://127.0.0.1:3000").replace(/\/+$/, "");
 
 /** Why the API could not answer, so that pages can say how to fix it. */
-export type ApiProblem = "unreachable" | "forbidden" | "not_found" | "failed";
+export type ApiProblem = "unreachable" | "forbidden" | "not_found" | "no_project" | "failed";
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: ApiProblem };
 
-/** Calls the HTTP API for the user who is signed in. */
+/** Calls the HTTP API for the user who is signed in, in the project that they have chosen. */
 export async function callApi(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = await getSessionToken();
   if (token) headers.set("authorization", `Bearer ${token}`);
+  // These say who the user is, or do not depend on a project.
+  if (token && !/^\/(auth|me)(\/|$)/.test(path)) {
+    const project = (await getCurrentProject())?.id;
+    if (project) headers.set("x-agentweave-project", project);
+  }
   return fetch(`${BASE_URL}/api/v1${path}`, { cache: "no-store", ...init, headers });
 }
 
@@ -51,16 +63,56 @@ async function get<T>(path: string): Promise<ApiResult<T>> {
   }
   if (response.status === 401) redirect("/sign-in");
   if (response.status === 403) return { ok: false, problem: "forbidden" };
-  if (response.status === 404) return { ok: false, problem: "not_found" };
+  if (response.status === 404) {
+    const answer = (await response.json().catch(() => null)) as {
+      error?: { code?: string };
+    } | null;
+    const missing = answer?.error?.code === "project_not_found";
+    return { ok: false, problem: missing ? "no_project" : "not_found" };
+  }
   if (!response.ok) return { ok: false, problem: "failed" };
   return { ok: true, data: (await response.json()) as T };
 }
 
-export const getMe = () => get<Me>("/me");
+/** Asked for only once while a page is made. */
+export const getMe = cache(() => get<Me>("/me"));
+
+/** The chosen project, or the first one that the user can use, with its organization. */
+export const getCurrentProject = cache(async () => {
+  const [me, chosen] = await Promise.all([getMe(), getChosenProject()]);
+  if (!me.ok) return null;
+  const projects = me.data.organizations.flatMap(({ projects: own, ...organization }) =>
+    own.map((project) => ({ ...project, organization })),
+  );
+  return projects.find(({ id }) => id === chosen) ?? projects[0] ?? null;
+});
+
+export const getOrganization = (id: string) =>
+  get<Organization>(`/organizations/${encodeURIComponent(id)}`);
+
+export const getBudgets = (organizationId: string) =>
+  get<{ budgets: Budget[] }>(`/organizations/${encodeURIComponent(organizationId)}/budgets`);
+
+/** Of the current project, or of a whole organization. */
+export const getUsage = (days: number, organizationId?: string) =>
+  get<Usage>(
+    `${organizationId ? `/organizations/${encodeURIComponent(organizationId)}` : ""}/usage?days=${days}`,
+  );
+
+export const getPrices = () => get<Prices>("/prices");
+
+export const getAuditEvents = (query: URLSearchParams) =>
+  get<{ events: AuditEvent[] }>(`/audit-events?${query}`);
+
+export const getTrace = (runId: string) =>
+  get<Trace>(`/executions/${encodeURIComponent(runId)}/trace`);
 
 export const getUsers = () => get<{ users: User[] }>("/users");
 
-export const getInvites = () => get<{ invites: Invite[] }>("/invites");
+export const getInvites = (organizationId?: string) =>
+  get<{ invites: Invite[] }>(
+    `/invites${organizationId ? `?${new URLSearchParams({ organizationId })}` : ""}`,
+  );
 
 export const getApiKeys = () => get<{ keys: ApiKey[] }>("/api-keys");
 
