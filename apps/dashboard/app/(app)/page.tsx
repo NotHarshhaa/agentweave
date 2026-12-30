@@ -18,10 +18,10 @@ export default async function HomePage() {
       <PageHeader title="New run" />
       <PageBody>
         {agents.ok ? (
-          <section className="mx-auto flex w-full max-w-3xl flex-col gap-6 pt-6 md:pt-14">
-            <div className="flex flex-col gap-1 text-center">
-              <h2 className="font-semibold text-3xl tracking-tight">Run an agent</h2>
-              <p className="text-muted-foreground">
+          <section className="flex w-full flex-col gap-8 pt-4 md:pt-10">
+            <div className="flex flex-col gap-5">
+              <h2 className="display-title">Run an agent</h2>
+              <p className="text-lg text-muted-foreground">
                 Give it a task, then watch every step and tool call live.
               </p>
             </div>
@@ -38,7 +38,7 @@ export default async function HomePage() {
         {agents.ok && runs.ok && runs.data.executions.length > 0 && (
           <section className="flex flex-col gap-3 pt-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-medium text-sm">Recent runs</h2>
+              <h2 className="section-title">Recent runs</h2>
               <Link href="/runs" className="text-muted-foreground text-sm hover:text-foreground">
                 View all
               </Link>

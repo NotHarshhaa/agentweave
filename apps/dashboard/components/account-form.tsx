@@ -58,7 +58,7 @@ export function AccountForm({
         </Field>
       ))}
       {error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="border-destructive border-l-2 pl-3 font-medium text-sm">
           {error}
         </p>
       )}

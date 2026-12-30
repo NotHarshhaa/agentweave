@@ -77,7 +77,7 @@ export default async function WorkflowRunPage({ params }: { params: Promise<{ id
         />
         {output !== null && (
           <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-sm">Answer</h2>
+            <h2 className="section-title">Answer</h2>
             <div className="rounded-lg border p-4">
               <MessageResponse>{output}</MessageResponse>
             </div>

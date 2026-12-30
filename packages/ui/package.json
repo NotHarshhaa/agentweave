@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./globals.css": "./src/styles/globals.css",
+    "./mono.css": "./src/styles/mono.css",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",

@@ -1,0 +1,12 @@
+@import "@agentweave/ui/mono.css";
+
+@layer base {
+  /* The sidebar follows the pointer while somebody drags its edge. */
+  [data-resizing] {
+    cursor: col-resize;
+    user-select: none;
+  }
+  [data-resizing] :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
+    transition: none !important;
+  }
+}

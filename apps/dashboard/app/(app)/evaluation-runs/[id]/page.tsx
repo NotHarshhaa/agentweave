@@ -55,7 +55,7 @@ export default async function EvaluationRunPage({ params }: { params: Promise<{ 
       <PageBody>
         {status === "running" && <AutoRefresh everyMs={1500} />}
         <div className="flex flex-col gap-1">
-          <h2 className="break-words font-semibold text-2xl tracking-tight">
+          <h2 className="break-words page-title">
             {agentId}
             {agentVersion !== null && ` version ${agentVersion}`}
             {draft && " (draft)"}
@@ -133,7 +133,7 @@ function CaseResult({
             {passed === null ? (
               <MinusIcon aria-label="Not known" className="size-4 shrink-0" />
             ) : passed ? (
-              <CheckIcon aria-label="Passed" className="size-4 shrink-0 text-emerald-600" />
+              <CheckIcon aria-label="Passed" className="size-4 shrink-0" />
             ) : (
               <XIcon aria-label="Failed" className="size-4 shrink-0 text-destructive" />
             )}

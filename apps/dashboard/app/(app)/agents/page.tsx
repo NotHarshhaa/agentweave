@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, BotIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/page";
@@ -36,10 +36,16 @@ export default async function AgentsPage() {
               {agents.data.agents.map((agent) => (
                 <Card
                   key={agent.id}
-                  className="relative transition-colors focus-within:border-ring hover:border-ring"
+                  className="group relative transition-colors focus-within:border-ring hover:border-ring"
                 >
+                  <div className="flex items-start justify-between px-6">
+                    <span className="flex size-12 items-center justify-center bg-primary text-primary-foreground">
+                      <BotIcon className="size-5" />
+                    </span>
+                    <ArrowUpRightIcon className="size-5 text-muted-foreground group-hover:text-foreground" />
+                  </div>
                   <CardHeader>
-                    <CardTitle>
+                    <CardTitle className="font-medium text-2xl tracking-tight">
                       <Link
                         href={`/agents/${agent.id}`}
                         className="outline-none after:absolute after:inset-0"

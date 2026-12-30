@@ -123,7 +123,7 @@ export function DatasetEditor({ dataset, providers, tools }: DatasetEditorProps)
         </Field>
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <h2 className="font-medium text-sm">Cases</h2>
+            <h2 className="section-title">Cases</h2>
             <p className="text-muted-foreground text-sm">
               A case passes if all of its checks do. Upper and lower case make no difference.
             </p>
@@ -168,7 +168,7 @@ export function DatasetEditor({ dataset, providers, tools }: DatasetEditorProps)
           </div>
         )}
         {problem && (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="border-destructive border-l-2 pl-3 font-medium text-sm">
             {problem}
           </p>
         )}
@@ -240,7 +240,7 @@ function CaseFields({
         />
       </Field>
       <div className="flex flex-col gap-2">
-        <h3 className="font-medium text-sm">Checks</h3>
+        <h3 className="section-title">Checks</h3>
         {checks.map((check, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             <Select

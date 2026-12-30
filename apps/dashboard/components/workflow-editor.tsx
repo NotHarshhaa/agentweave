@@ -123,7 +123,7 @@ export function WorkflowEditor({ workflow, agents }: WorkflowEditorProps) {
         </Field>
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <h2 className="font-medium text-sm">Steps</h2>
+            <h2 className="section-title">Steps</h2>
             <p className="text-muted-foreground text-sm">
               In a prompt, <Code>{"{{input}}"}</Code> is what the workflow is started with, and{" "}
               <Code>{"{{steps.first}}"}</Code> is the answer of the step called “first”. A step
@@ -186,9 +186,9 @@ export function WorkflowEditor({ workflow, agents }: WorkflowEditorProps) {
           </div>
         </section>
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Order</h2>
+          <h2 className="section-title">Order</h2>
           {stepProblem ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="border-destructive border-l-2 pl-3 font-medium text-sm">
               {stepProblem}
             </p>
           ) : (

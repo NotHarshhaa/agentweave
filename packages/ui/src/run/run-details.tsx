@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StatusBadge } from "./status-badge";
 import { formatDuration, formatNumber } from "./format";
-import type { RunView } from "./run-view";
+import type { RunView, ToolCallView } from "./run-view";
 
 interface RunDetailsProps {
   run: RunView;
@@ -68,6 +68,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const isFailed = ({ status }: ToolCallView) => status === "failed" || status === "interrupted";
+
 /** Shows when each model and tool call ran, as bars on a shared time axis. */
 function Timeline({ run, now }: { run: RunView; now: string | number | null }) {
   if (!run.startedAt || now === null || run.steps.length === 0) return null;
@@ -77,15 +79,14 @@ function Timeline({ run, now }: { run: RunView; now: string | number | null }) {
     {
       key: `step-${step.step}`,
       label: `Step ${step.step}`,
-      color: "bg-foreground/70",
+      color: "bg-foreground",
       from: step.startedAt,
       to: step.completedAt ?? now,
     },
     ...step.tools.map((tool) => ({
       key: `tool-${step.step}-${tool.id}`,
-      label: tool.name,
-      color:
-        tool.status === "failed" || tool.status === "interrupted" ? "bg-red-500" : "bg-blue-500",
+      label: isFailed(tool) ? `${tool.name} (${tool.status})` : tool.name,
+      color: isFailed(tool) ? "hatch border border-foreground bg-background" : "bg-foreground/45",
       from: tool.startedAt,
       to: tool.completedAt ?? now,
     })),
@@ -105,7 +106,7 @@ function Timeline({ run, now }: { run: RunView; now: string | number | null }) {
                   {formatDuration(from, to)}
                 </span>
               </div>
-              <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="relative h-2 overflow-hidden rounded-full bg-muted">
                 <div
                   className={`absolute inset-y-0 min-w-1 rounded-full ${color}`}
                   style={{ left: `${Math.min(left, 98)}%`, width: `${width}%` }}

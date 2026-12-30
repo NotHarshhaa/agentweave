@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@agentweave/ui/lib/utils";
 import { formatCost, formatDuration, formatNumber } from "@agentweave/ui/run/format";
 import {
   Table,
@@ -17,16 +18,26 @@ export function Stat({
   label,
   value,
   note,
+  inverse = false,
 }: {
   label: string;
   value: ReactNode;
   note?: ReactNode;
+  /** For the number that matters most. */
+  inverse?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border p-4">
-      <span className="text-muted-foreground text-sm">{label}</span>
-      <span className="font-semibold text-2xl tabular-nums tracking-tight">{value}</span>
-      {note && <span className="text-muted-foreground text-xs">{note}</span>}
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-6 p-6",
+        inverse ? "bg-primary text-primary-foreground" : "bg-background",
+      )}
+    >
+      <span className="text-sm">{label}</span>
+      <span className="flex flex-col gap-2">
+        <span className="break-words text-5xl leading-none tracking-[-0.03em]">{value}</span>
+        {note && <span className="text-xs opacity-70">{note}</span>}
+      </span>
     </div>
   );
 }
@@ -44,7 +55,7 @@ function NumbersTable({
   if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-sm">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>

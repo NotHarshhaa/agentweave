@@ -8,7 +8,7 @@ export default function NotFound() {
       <PageHeader title="Not found" />
       <PageBody>
         <div className="flex flex-col items-center gap-4 py-24 text-center">
-          <h2 className="font-semibold text-2xl tracking-tight">There is nothing here</h2>
+          <h2 className="page-title">There is nothing here</h2>
           <p className="text-muted-foreground">
             It may have been removed, belong to another project, or the link is wrong.
           </p>

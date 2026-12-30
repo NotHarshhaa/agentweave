@@ -45,14 +45,14 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
       </PageHeader>
       <PageBody>
         <div className="flex flex-col gap-1">
-          <h2 className="font-semibold text-2xl tracking-tight">{name}</h2>
+          <h2 className="page-title">{name}</h2>
           {description && <p className="text-muted-foreground">{description}</p>}
         </div>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-4">
           {facts.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1 bg-background p-4">
+            <div key={label} className="flex min-w-0 flex-col gap-4 bg-background p-5">
               <dt className="text-muted-foreground text-xs">{label}</dt>
-              <dd className="truncate font-medium text-sm" title={value}>
+              <dd className="truncate text-xl tracking-tight" title={value}>
                 {value}
               </dd>
             </div>
@@ -66,7 +66,7 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
           </p>
         )}
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Tools</h2>
+          <h2 className="section-title">Tools</h2>
           {tools.length === 0 && (
             <p className="text-muted-foreground text-sm">This agent has no tools.</p>
           )}
@@ -90,7 +90,7 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
           </ul>
         </section>
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Recent runs</h2>
+          <h2 className="section-title">Recent runs</h2>
           {runs.ok ? (
             <RunsTable runs={runs.data.executions} agentNames={namesById([agent.data])} />
           ) : (

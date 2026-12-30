@@ -21,7 +21,7 @@ export default async function ConversationsPage() {
       <PageBody>
         <section className="mx-auto flex w-full max-w-3xl flex-col gap-6 pt-6">
           <div className="flex flex-col gap-1 text-center">
-            <h2 className="font-semibold text-3xl tracking-tight">Talk to an agent</h2>
+            <h2 className="display-title">Talk to an agent</h2>
             <p className="text-muted-foreground">It remembers what you have said before.</p>
           </div>
           <ConversationStart

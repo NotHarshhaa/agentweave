@@ -1,9 +1,9 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="AgentWeave" width="100%">
+    <img src="assets/banner-light.svg" alt="AgentWeave: build and run AI agents in TypeScript" width="100%">
   </picture>
-</h1>
+</p>
 
 <h1 align="center"><strong>AgentWeave</strong></h1>
 
@@ -14,11 +14,11 @@
 <p align="center">An engineering platform for building, managing, orchestrating, and operating production-grade AI agents using Vercel AI SDK.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?logo=vercel" alt="Vercel AI SDK" />
-  <img src="https://img.shields.io/badge/Framework-Next.js-black?logo=next.js" alt="Next.js" />
-  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Status-Under%20Development-orange" alt="Under Development" />
+  <img src="https://img.shields.io/badge/TypeScript-6.0-black?style=flat-square&labelColor=black&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/AI%20Runtime-Vercel%20AI%20SDK-black?style=flat-square&labelColor=black&logo=vercel" alt="Vercel AI SDK" />
+  <img src="https://img.shields.io/badge/Framework-Next.js-black?style=flat-square&labelColor=black&logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/License-MIT-black?style=flat-square&labelColor=black" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Status-Under%20Development-black?style=flat-square&labelColor=black" alt="Under Development" />
 </p>
 
 ---
@@ -32,6 +32,11 @@ Building an AI agent is no longer just about connecting an LLM to a collection o
 Production-grade agentic systems require orchestration, execution management, memory, context engineering, security, observability, evaluation, reliability, and deployment infrastructure.
 
 AgentWeave brings these capabilities together in a unified engineering environment.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ai-sdk-dark.svg">
+  <img src="assets/ai-sdk-light.svg" alt="Built on the Vercel AI SDK. It talks to the models. AgentWeave runs the agents." width="100%">
+</picture>
 
 Built around **Vercel AI SDK**, AgentWeave provides a TypeScript-first foundation for creating single-agent applications, multi-agent systems, and enterprise-grade agent workflows.
 
@@ -62,6 +67,11 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/getting-started-dark.svg">
+  <img src="assets/getting-started-light.svg" alt="Getting started: from a clone to your first agent in three steps" width="100%">
+</picture>
+
 ## Getting started
 
 You need Node.js 22.12 or later, pnpm 12, Docker (or your own PostgreSQL server), and an API key for a model provider.
@@ -91,6 +101,11 @@ pnpm example:history <execution-id>
 To try the example without a database, leave `DATABASE_URL` empty. Its history is then lost when it exits.
 
 ---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/capabilities-dark.svg">
+  <img src="assets/capabilities-light.svg" alt="Core capabilities: what an agent needs, from tools to budgets" width="100%">
+</picture>
 
 ## Core Capabilities
 
@@ -196,6 +211,11 @@ flowchart TB
 
 ### Runs that survive a crash
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/crash-recovery-dark.svg">
+  <img src="assets/crash-recovery-light.svg" alt="Six steps of a run. Worker A is killed during the third one. Worker B takes over, does that step again and finishes the rest. Saved steps do not run twice." width="100%">
+</picture>
+
 `ToolLoopRuntime` runs agents in your own process, so they stop when it does. `DurableRuntime` has the same methods but hands them to a separate [worker](apps/worker). If the worker is killed, a restarted or second one continues from the last saved step.
 
 Start the worker with `pnpm worker`, then:
@@ -239,6 +259,11 @@ curl -N http://localhost:3000/api/v1/executions/<execution-id>/events -H "Author
 Build agents in the dashboard, or add them in code in [`packages/registries`](packages/registries/src/index.ts). The endpoints are described in the [API's README](apps/api).
 
 ---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
+  <img src="assets/dashboard-light.svg" alt="Dashboard: watch every step live, and have the last word" width="100%">
+</picture>
 
 ### Dashboard
 
@@ -328,6 +353,11 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 
 ---
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/roadmap-dark.svg">
+  <img src="assets/roadmap-light.svg" alt="Roadmap: what is built, and what comes next" width="100%">
+</picture>
+
 ## Roadmap
 
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
@@ -378,6 +408,11 @@ Special thanks to the maintainers and contributors of:
 - [pgvector](https://github.com/pgvector/pgvector)
 
 ---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/footer-dark.svg">
+  <img src="assets/footer-light.svg" alt="AgentWeave" width="100%">
+</picture>
 
 <p align="center">
   <strong>AgentWeave</strong>

@@ -17,7 +17,7 @@ export function OrganizationProjects({ organization }: { organization: Organizat
     act(() => send("PUT", `${path}/${id}`, { archived }));
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-sm">Projects</h2>
+      <h2 className="section-title">Projects</h2>
       {organization.projects.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {organization.projects.map(({ id, name, archivedAt }) => (

@@ -4,10 +4,13 @@ import { cn } from "@agentweave/ui/lib/utils";
 import type { Trace, TraceSpan } from "@/lib/types";
 
 const kinds: Record<TraceSpan["kind"], { label: string; color: string }> = {
-  run: { label: "Run", color: "bg-foreground/70" },
-  model: { label: "Model call", color: "bg-[#257de0] dark:bg-[#338ced]" },
-  tool: { label: "Tool call", color: "bg-[#f47230] dark:bg-[#e76624]" },
-  approval: { label: "Waiting for a person", color: "bg-[#00b894] dark:bg-[#00a888]" },
+  run: { label: "Run", color: "bg-foreground" },
+  model: { label: "Model call", color: "bg-foreground/45" },
+  tool: {
+    label: "Tool call",
+    color: "hatch border border-foreground bg-background text-foreground",
+  },
+  approval: { label: "Waiting for a person", color: "border border-foreground bg-background" },
 };
 
 /** Every piece of work in a run, on a shared time axis. Each can be opened for its details. */

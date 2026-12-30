@@ -74,8 +74,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Cost" value={formatCost(totals.cost)} note={`Last ${days} days`} />
+        <div className="grid gap-px border bg-border sm:grid-cols-3">
+          <Stat inverse label="Cost" value={formatCost(totals.cost)} note={`Last ${days} days`} />
           <Stat
             label="Runs"
             value={formatNumber(runs)}
@@ -90,7 +90,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         <UsageChart days={usage.data.days} />
         {budgets.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-sm">Budgets</h2>
+            <h2 className="section-title">Budgets</h2>
             <ul className="divide-y rounded-lg border">
               {budgets.map((budget) => (
                 <li key={budget.id} className="p-4">

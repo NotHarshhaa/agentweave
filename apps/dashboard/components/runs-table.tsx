@@ -37,8 +37,8 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
             <TableHead className="pl-4">Prompt</TableHead>
             <TableHead className="w-32">Status</TableHead>
             <TableHead className="hidden w-36 md:table-cell">Agent</TableHead>
-            <TableHead className="hidden w-24 text-right md:table-cell">Duration</TableHead>
-            <TableHead className="hidden w-24 text-right md:table-cell">Tokens</TableHead>
+            <TableHead className="hidden w-24 text-right @3xl:table-cell">Duration</TableHead>
+            <TableHead className="hidden w-24 text-right @3xl:table-cell">Tokens</TableHead>
             <TableHead className="hidden w-24 text-right @4xl:table-cell">Cost</TableHead>
             <TableHead className="hidden w-28 pr-4 text-right sm:table-cell">Started</TableHead>
           </TableRow>
@@ -57,10 +57,10 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
               <TableCell className="hidden truncate text-muted-foreground md:table-cell">
                 {agentNames[run.agentId] ?? run.agentId}
               </TableCell>
-              <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
+              <TableCell className="hidden text-right text-muted-foreground tabular-nums @3xl:table-cell">
                 {run.completedAt ? formatDuration(run.startedAt, run.completedAt) : "–"}
               </TableCell>
-              <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
+              <TableCell className="hidden text-right text-muted-foreground tabular-nums @3xl:table-cell">
                 {formatNumber(run.usage.totalTokens)}
               </TableCell>
               <TableCell className="hidden text-right text-muted-foreground tabular-nums @4xl:table-cell">
