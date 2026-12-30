@@ -14,3 +14,5 @@ coverage/
 .nitro/
 .workflow-data/
 .swc/
+.next/
+next-env.d.ts

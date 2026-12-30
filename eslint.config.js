@@ -16,11 +16,17 @@ export default tseslint.config(
       "**/.output*/**",
       "**/.nitro*/**",
       "**/.swc/**",
+      "**/.next/**",
+      "**/next-env.d.ts",
+      // Copied in by the shadcn and AI Elements command-line tools.
+      "apps/dashboard/components/ui/**",
+      "apps/dashboard/components/ai-elements/**",
+      "apps/dashboard/hooks/**",
     ],
   },
   js.configs.recommended,
   {
-    files: ["**/*.ts"],
+    files: ["**/*.ts", "**/*.tsx"],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -45,7 +51,7 @@ export default tseslint.config(
   },
   // Package boundaries: the AI SDK stays behind the runtime and provider packages.
   {
-    files: ["apps/**/*.ts", "packages/**/*.ts", "examples/**/*.ts"],
+    files: ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "examples/**/*.ts"],
     ignores: ["packages/providers/**", "packages/agent-runtime/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [aiSdkImports] }],

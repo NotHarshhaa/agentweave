@@ -26,10 +26,16 @@ the worker. Callers choose one by id. They cannot change its instructions, model
 
 | Request                              | Result                                                  |
 | ------------------------------------ | ------------------------------------------------------- |
+| `GET /api/v1/agents`                 | The agents that can be started, with their tools        |
+| `GET /api/v1/agents/:id`             | One agent                                               |
+| `GET /api/v1/executions`             | Executions, newest first, without `output` and `metadata` |
 | `POST /api/v1/agents/:id/executions` | `202` with `executionId`, `status` and `streamUrl`      |
 | `GET /api/v1/executions/:id/events`  | The events, as server-sent events                       |
 | `POST /api/v1/executions/:id/cancel` | The execution, after cancelling it if it had not ended  |
 | `GET /api/v1/executions/:id`         | The execution: `status`, `output`, `error` and `usage`  |
+
+Agents never include their instructions. The list of executions accepts `agentId`, `status` and
+`limit`, which is 50 by default and at most 100.
 
 Start an execution with this body, of at most 1 MiB. `metadata` is optional, and is stored with it.
 

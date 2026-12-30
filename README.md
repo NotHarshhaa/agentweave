@@ -58,7 +58,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API is new, and there is no dashboard yet. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API and the dashboard are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 
@@ -117,7 +117,7 @@ AgentWeave is designed around a modular architecture with a clear separation bet
 
 ### Planned Architecture
 
-> This diagram shows the target design, not what you can run today. So far, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. The dashboard, multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
+> This diagram shows the target design, not what you can run today. So far, a first dashboard, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. Multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
@@ -240,6 +240,19 @@ Add your agents in [`packages/registries`](packages/registries/src/index.ts). Th
 
 ---
 
+### Dashboard
+
+Start agents, watch their steps and tool calls live, and review past runs in the browser. With the worker and the API running:
+
+```bash
+pnpm api-key create "Dashboard"    # Set the key as AGENTWEAVE_API_KEY in .env
+pnpm dashboard                     # Then open http://localhost:3001
+```
+
+It has no login yet, so it only answers on your own machine. See the [dashboard's README](apps/dashboard).
+
+---
+
 ### Model providers
 
 | Provider id | Provider | Environment variable |
@@ -265,16 +278,17 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`database`](packages/database) | PostgreSQL schema, migrations and execution store |
 | [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
 | [`api`](apps/api) | HTTP API: starts, streams and cancels executions, with API keys |
+| [`dashboard`](apps/dashboard) | Web dashboard, built with Next.js, shadcn/ui and AI Elements |
 | [`worker`](apps/worker) | Runs durable executions, and resumes them after a crash |
 
-Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces.
+Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces. The exception is the types that the dashboard's AI Elements components use.
 
 ---
 
 ## Roadmap
 
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
-- [ ] **Agent engineering:** ~~HTTP API, API keys~~, user accounts, agent builder and playground, MCP servers, tool permissions
+- [ ] **Agent engineering:** ~~HTTP API, API keys, first dashboard~~, user accounts, agent builder and playground, MCP servers, tool permissions
 - [ ] **Orchestration:** ~~background workers, durable execution~~, multi-agent workflows, human approval
 - [ ] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
 - [ ] **Observability and governance:** tracing, cost tracking, access control, audit logs, budgets

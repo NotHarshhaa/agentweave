@@ -26,7 +26,7 @@ function setup(options: Partial<ApiOptions> = {}) {
   const startRun = vi.fn<(id: string) => Promise<void>>(async () => {});
   const runtime = new DurableRuntime({ store, providers, tools, startRun });
   const verifyKey = vi.fn(async (key: string) => key === KEY);
-  const app = createApp({ agents: [agent], store, runtime, verifyKey, ...options });
+  const app = createApp({ agents: [agent], tools, store, runtime, verifyKey, ...options });
 
   const send = async (method: string, path: string, body?: unknown, headers = {}) =>
     app.request(`/api/v1${path}`, {
@@ -72,6 +72,9 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("API keys", () => {
   it.each([
+    ["GET", "/agents"],
+    ["GET", "/agents/assistant"],
+    ["GET", "/executions"],
     ["GET", "/executions/x"],
     ["GET", "/executions/x/events"],
     ["POST", "/executions/x/cancel"],
@@ -303,4 +306,76 @@ describe("checkAgents", () => {
     expect(() => check({ ...agent, tools: ["missing"] })).toThrow("missing");
     expect(() => check({ ...agent, model: { provider: "nope", modelId: "x" } })).toThrow("nope");
   });
+});
+
+describe("listing agents", () => {
+  it("describes each agent and its tools, without the instructions", async () => {
+    const { send } = setup();
+    const response = await send("GET", "/agents");
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain("Internal instructions");
+    expect(JSON.parse(body)).toEqual({
+      agents: [
+        {
+          id: "assistant",
+          name: "Assistant",
+          model: { provider: "openai", modelId: "any" },
+          tools: [{ name: "calculator", description: calculatorTool.description }],
+          limits: agent.execution,
+        },
+      ],
+    });
+  });
+
+  it("returns one agent", async () => {
+    const { send } = setup();
+    expect(await (await send("GET", "/agents/assistant")).json()).toMatchObject({
+      id: "assistant",
+    });
+    const missing = await send("GET", "/agents/missing");
+    expect(missing.status).toBe(404);
+    expect((await errorOf(missing)).code).toBe("agent_not_found");
+  });
+});
+
+describe("listing executions", () => {
+  const list = async (response: Response) =>
+    ((await response.json()) as { executions: { id: string }[] }).executions;
+
+  it("returns the newest first, without outputs", async () => {
+    const { send, start, reply, complete } = setup();
+    const first = await start();
+    const second = await start();
+    await reply(first, "Hello");
+    await complete(first);
+    const executions = await list(await send("GET", "/executions"));
+    expect(executions.map(({ id }) => id)).toEqual([second, first]);
+    expect(executions[1]).toMatchObject({ status: "completed", input: { prompt: "Hi" } });
+    expect(executions[1]).not.toHaveProperty("output");
+    expect(executions[1]).not.toHaveProperty("agent");
+  });
+
+  it("filters by status and agent, and limits the number", async () => {
+    const { send, start, reply, complete } = setup();
+    const done = await start();
+    const queued = await start();
+    await reply(done, "Hello");
+    await complete(done);
+    const ids = async (query: string) =>
+      (await list(await send("GET", `/executions?${query}`))).map(({ id }) => id);
+    expect(await ids("status=completed")).toEqual([done]);
+    expect(await ids("agentId=other")).toEqual([]);
+    expect(await ids("limit=1")).toEqual([queued]);
+  });
+
+  it.each(["limit=0", "limit=101", "limit=x", "status=unknown", "page=2"])(
+    "rejects %s",
+    async (query) => {
+      const { send } = setup();
+      const response = await send("GET", `/executions?${query}`);
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("invalid_request");
+    },
+  );
 });
