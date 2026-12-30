@@ -1,6 +1,5 @@
 import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { formatCost } from "@agentweave/ui/run/format";
-import { cn } from "@agentweave/ui/lib/utils";
 import type { Budget } from "@/lib/types";
 
 /** From here on, people should know that a budget is about to run out. */
@@ -31,19 +30,12 @@ export function BudgetMeter({ budget }: { budget: Budget }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(100, Math.round(share * 100))}
-        className="h-2 overflow-hidden rounded-full bg-muted"
+        className="ticks h-4 border text-foreground/40"
       >
-        <div
-          className={cn(
-            "h-full rounded-full bg-[#257de0] dark:bg-[#338ced]",
-            near && "bg-amber-500 dark:bg-amber-500",
-            full && "bg-red-500 dark:bg-red-500",
-          )}
-          style={{ width: `${Math.min(100, share * 100)}%` }}
-        />
+        <div className="h-full bg-foreground" style={{ width: `${Math.min(100, share * 100)}%` }} />
       </div>
       {(near || full) && (
-        <span className="flex items-center gap-1.5 text-xs">
+        <span className="flex items-center gap-1.5 font-medium text-xs">
           {full ? (
             <CircleAlertIcon className="size-3.5" />
           ) : (

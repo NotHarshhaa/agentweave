@@ -2,7 +2,7 @@ import type { SVGProps } from "react";
 
 export function Logo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 160 160" aria-hidden="true" {...props}>
+    <svg data-slot="logo" viewBox="0 0 160 160" aria-hidden="true" {...props}>
       <rect width="160" height="160" rx="32" className="fill-foreground" />
       <path
         transform="translate(80 80) rotate(45)"

@@ -311,7 +311,7 @@ function VersionList({
   if (versions.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-medium text-sm">Versions</h2>
+      <h2 className="section-title">Versions</h2>
       <ul className="max-h-64 divide-y overflow-y-auto rounded-lg border">
         {versions.map(({ version, definition }) => (
           <li key={version} className="flex items-center gap-3 px-3 py-2 text-sm">

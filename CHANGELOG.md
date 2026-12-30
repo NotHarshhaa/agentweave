@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New look.** The dashboard and the website are black, white and grey, with sharp edges and larger type. States differ by icon and shape instead of color. The sidebar of the dashboard can be dragged to any width. The website has interactive sections about the Vercel AI SDK, crash recovery, workflows and the architecture. Building either app now downloads the Inter font.
 - **Organizations and projects.** Every agent, workflow, run, conversation, memory and dataset belongs to a project, which only the members of its organization can use. What exists moves to the project `default`. The HTTP API picks the project with the header `X-AgentWeave-Project`.
 - **Cost tracking.** Admins enter what models cost, and every run then has a cost. Earlier calls without a price get one too. The dashboard has a Usage page.
 - **Budgets.** Organizations, projects and agents can be limited to an amount per day or month. Durable runs then stop with `budget_exhausted`.

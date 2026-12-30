@@ -1,0 +1,64 @@
+@import "./globals.css";
+
+/* The look of the dashboard and the website. Black, white and grey only: states differ by shape, icon and words. */
+@theme inline {
+  /* Each app loads Inter, because fonts have to be loaded by the app itself. */
+  --font-sans: var(--font-inter);
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+}
+
+:root {
+  --radius: 0px;
+  --destructive: var(--foreground);
+  --ring: oklch(0.145 0 0);
+  --primary: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.145 0 0);
+}
+
+.dark {
+  --background: oklch(0 0 0);
+  --card: oklch(0 0 0);
+  --popover: oklch(0.145 0 0);
+  --primary: oklch(1 0 0);
+  --primary-foreground: oklch(0 0 0);
+  --sidebar: oklch(0 0 0);
+  --sidebar-primary: oklch(1 0 0);
+  --sidebar-primary-foreground: oklch(0 0 0);
+  --ring: oklch(0.985 0 0);
+}
+
+@layer base {
+  /* Sharp edges everywhere, also on components that ask for round ones by name. */
+  *,
+  ::before,
+  ::after {
+    border-radius: 0 !important;
+    scrollbar-color: var(--input) transparent;
+    scrollbar-width: thin;
+  }
+  [data-slot="logo"] rect {
+    rx: 0;
+  }
+  /* Highlighted code comes with colors of its own. */
+  pre {
+    filter: grayscale(1);
+  }
+}
+
+@utility display-title {
+  @apply text-balance font-medium text-5xl leading-[0.95] tracking-[-0.045em] md:text-7xl;
+}
+
+@utility page-title {
+  @apply font-medium text-4xl leading-none tracking-[-0.035em] md:text-5xl;
+}
+
+@utility section-title {
+  @apply font-medium text-base uppercase tracking-wide;
+}
+
+/* Thin upright lines, for the part of a meter that is still free. */
+@utility ticks {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px);
+}

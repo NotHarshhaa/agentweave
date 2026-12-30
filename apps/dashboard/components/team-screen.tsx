@@ -93,7 +93,7 @@ export function TeamScreen({ users, invites }: { users: User[]; invites: Invite[
       </ul>
       {invites.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Links that were not used yet</h2>
+          <h2 className="section-title">Links that were not used yet</h2>
           <ul className="divide-y rounded-lg border">
             {invites.map((invite) => (
               <li key={invite.id} className="flex items-center gap-3 px-4 py-3 text-sm">

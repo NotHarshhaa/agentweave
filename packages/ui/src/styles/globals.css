@@ -107,3 +107,8 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Slanted lines in the text color, to tell marks apart without a color. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 4px);
+}

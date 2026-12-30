@@ -26,7 +26,7 @@ export function Playground({ start }: PlaygroundProps) {
       aria-label="Playground"
       className="flex h-[32rem] min-w-0 flex-col overflow-hidden rounded-lg border lg:sticky lg:top-0 lg:h-[calc(100svh-8rem)]"
     >
-      <h2 className="flex items-center gap-2 border-b px-4 py-3 font-medium text-sm">
+      <h2 className="flex items-center gap-2 border-b px-4 py-3 section-title">
         <FlaskConicalIcon className="size-4" /> Playground
       </h2>
       <div className="flex min-h-0 flex-1 flex-col">

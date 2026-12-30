@@ -39,7 +39,7 @@ export function PricesScreen({ prices, missing, providers }: Prices & { provider
     <>
       {missing.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Used, but without a price</h2>
+          <h2 className="section-title">Used, but without a price</h2>
           <ul className="divide-y rounded-lg border">
             {missing.map(({ provider, modelId, calls }) => (
               <li

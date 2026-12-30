@@ -7,7 +7,10 @@ import { useTheme } from "next-themes";
 import { GITHUB_URL } from "@/lib/links";
 
 const links = [
+  { href: "#ai-sdk", label: "AI SDK" },
   { href: "#demo", label: "Demo" },
+  { href: "#crash", label: "Crash test" },
+  { href: "#workflows", label: "Workflows" },
   { href: "#features", label: "Features" },
   { href: "#architecture", label: "Architecture" },
   { href: "#quick-start", label: "Quick start" },
@@ -16,12 +19,12 @@ const links = [
 export function SiteHeader() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 md:px-8">
-        <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight">
+    <header className="sticky top-0 z-20 border-b bg-background">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 md:px-8">
+        <a href="#top" className="flex items-center gap-2.5 font-medium text-lg tracking-tight">
           <Logo className="size-7" /> AgentWeave
         </a>
-        <nav aria-label="Main" className="hidden flex-1 gap-6 text-sm md:flex">
+        <nav aria-label="Main" className="hidden flex-1 gap-6 text-sm lg:flex">
           {links.map(({ href, label }) => (
             <a key={href} href={href} className="text-muted-foreground hover:text-foreground">
               {label}

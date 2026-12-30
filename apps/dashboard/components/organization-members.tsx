@@ -34,7 +34,7 @@ export function OrganizationMembers({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-sm">Members</h2>
+      <h2 className="section-title">Members</h2>
       <p className="max-w-prose text-muted-foreground text-sm">
         Members build and run agents, and decide about tool calls. Admins also manage the
         organization, with its projects, members, API keys and budgets, and can read its audit log.

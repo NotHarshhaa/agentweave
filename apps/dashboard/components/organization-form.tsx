@@ -10,7 +10,7 @@ export function OrganizationForm() {
   const { busy, act } = useAction();
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-sm">Another organization</h2>
+      <h2 className="section-title">Another organization</h2>
       <NameForm
         what="organization"
         placeholder="Acme"

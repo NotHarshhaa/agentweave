@@ -60,7 +60,7 @@ function Player({ recording }: { recording: Recording }) {
           role="progressbar"
           aria-label="Replay"
           aria-valuenow={percent}
-          className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-muted"
+          className="ticks h-3 min-w-8 flex-1 overflow-hidden text-foreground/40"
         >
           <div className="h-full bg-foreground" style={{ width: `${percent}%` }} />
         </div>

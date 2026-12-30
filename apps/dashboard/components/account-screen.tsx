@@ -25,7 +25,7 @@ export function AccountScreen() {
           });
         }}
       >
-        <h2 className="font-medium text-sm">Change your password</h2>
+        <h2 className="section-title">Change your password</h2>
         <Field label="Current password" htmlFor="current">
           <Input
             id="current"

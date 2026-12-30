@@ -1,71 +1,76 @@
 import { Button } from "@agentweave/ui/components/button";
-import {
-  ActivityIcon,
-  BlocksIcon,
-  CheckIcon,
-  LayoutDashboardIcon,
-  PlugIcon,
-  RefreshCwIcon,
-  ShieldCheckIcon,
-  UnplugIcon,
-  WorkflowIcon,
-  WrenchIcon,
-} from "lucide-react";
+import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { ArchitectureMap } from "@/components/architecture-map";
 import { Command } from "@/components/command";
+import { CrashLab } from "@/components/crash-lab";
 import { Demo } from "@/components/demo";
-import { HeroGrid } from "@/components/hero-grid";
+import { DotIcon } from "@/components/dot-icon";
+import type { DotIconName } from "@/components/dot-icon";
+import { DotWord } from "@/components/dot-word";
+import { HeroShapes } from "@/components/hero-shapes";
+import { SdkShowcase } from "@/components/sdk-showcase";
 import { SiteHeader } from "@/components/site-header";
-import { GITHUB_URL } from "@/lib/links";
-import architectureDark from "../../../assets/architecture-dark.svg";
-import architectureLight from "../../../assets/architecture-light.svg";
+import { VercelLogo } from "@/components/vercel-logo";
+import { WorkflowLab } from "@/components/workflow-lab";
+import { AI_SDK_URL, GITHUB_URL } from "@/lib/links";
 
-const features = [
+const features: { icon: DotIconName; title: string; text: string }[] = [
   {
-    icon: RefreshCwIcon,
+    icon: "recover",
     title: "Runs that survive a crash",
     text: "If a worker dies, another one continues from the last saved step. A tool that was interrupted is not run twice unless you allow it.",
   },
   {
-    icon: ActivityIcon,
+    icon: "live",
     title: "Every step, live",
     text: "Follow the text, tool calls, tokens and timing as they happen. Everything is stored in PostgreSQL, so you can review a run later.",
   },
   {
-    icon: WrenchIcon,
+    icon: "tool",
     title: "Typed tools",
     text: "Write tools in TypeScript with a Zod schema. Input is checked before your code runs, and an agent only sees the tools you give it.",
   },
   {
-    icon: UnplugIcon,
+    icon: "api",
     title: "An HTTP API",
     text: "Start, stream and cancel agents from any application. Streams continue where they stopped after a lost connection.",
   },
   {
-    icon: BlocksIcon,
+    icon: "model",
     title: "Your choice of model",
     text: "Google Gemini, OpenAI, Anthropic, Vercel AI Gateway, or any OpenAI-compatible server, including a local one.",
   },
   {
-    icon: LayoutDashboardIcon,
+    icon: "dashboard",
     title: "A dashboard for your team",
     text: "Build agents, try them in a playground and publish versions. Your keys and history stay on your own systems.",
   },
   {
-    icon: WorkflowIcon,
+    icon: "team",
     title: "Agents that work together",
     text: "Pass the answers of some agents on to others. Steps that do not depend on each other run at the same time.",
   },
   {
-    icon: ShieldCheckIcon,
+    icon: "approve",
     title: "You have the last word",
     text: "Choose which tools run freely and which wait for a person. A waiting run survives restarts.",
   },
   {
-    icon: PlugIcon,
+    icon: "plug",
     title: "MCP servers",
     text: "Add a server by its address, and give its tools to your agents. Each call needs approval unless you say otherwise.",
   },
+];
+
+const worksWith = [
+  "Vercel AI Gateway",
+  "Google Gemini",
+  "OpenAI",
+  "Anthropic",
+  "MCP",
+  "PostgreSQL",
+  "OpenTelemetry",
 ];
 
 const steps = [
@@ -107,29 +112,56 @@ export default function HomePage() {
     <div id="top">
       <SiteHeader />
       <main>
-        <section className="relative isolate overflow-hidden border-b">
-          <HeroGrid />
-          <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-24 text-center md:py-36">
-            <h1 className="text-balance font-semibold text-5xl tracking-tighter md:text-7xl">
-              Build and run AI agents in TypeScript
-            </h1>
-            <p className="max-w-xl text-balance text-lg text-muted-foreground">
-              AgentWeave is an open-source platform built on the Vercel AI SDK. Watch every step
-              live, keep a full history, and recover from crashes.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button asChild size="lg">
-                <a href="#demo">Watch the demo</a>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <a href={GITHUB_URL}>View on GitHub</a>
-              </Button>
+        <section className="border-b">
+          <div className="mx-auto grid max-w-7xl lg:grid-cols-2 xl:border-x">
+            <div className="flex flex-col justify-between gap-14 px-4 py-14 md:px-8 lg:py-20">
+              <div className="flex flex-col items-start gap-8">
+                <a
+                  href="#ai-sdk"
+                  className="flex items-center gap-2.5 border px-3 py-2 text-sm hover:bg-accent"
+                >
+                  <VercelLogo className="w-3.5" /> Built on the Vercel AI SDK
+                </a>
+                <h1 className="display-title xl:text-8xl">Build and run AI agents in TypeScript</h1>
+              </div>
+              <div className="flex flex-col gap-8">
+                <p className="max-w-xl text-lg text-muted-foreground">
+                  An open-source platform for AI agents. Watch every step live, keep a full history,
+                  and recover from crashes.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Button asChild size="lg" className="h-12">
+                    <a href="#demo">
+                      Watch the demo <ArrowRightIcon />
+                    </a>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="h-12">
+                    <a href={GITHUB_URL}>View on GitHub</a>
+                  </Button>
+                </div>
+                <p className="text-muted-foreground text-sm">
+                  Early development. MIT licensed, and runs on your own machine.
+                </p>
+              </div>
             </div>
-            <p className="text-muted-foreground text-sm">
-              Early development. MIT licensed, and runs on your own machine.
-            </p>
+            <HeroShapes />
           </div>
         </section>
+        <section aria-label="Works with" className="border-b">
+          <ul className="mx-auto flex max-w-7xl flex-wrap justify-between gap-x-8 gap-y-3 px-4 py-6 text-sm md:px-8">
+            {worksWith.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </section>
+
+        <Section
+          id="ai-sdk"
+          title="Built on the Vercel AI SDK"
+          intro="The AI SDK talks to the models. AgentWeave adds what it takes to run agents day after day: saved steps, workers, approvals and a dashboard."
+        >
+          <SdkShowcase />
+        </Section>
 
         <Section
           id="demo"
@@ -140,15 +172,31 @@ export default function HomePage() {
         </Section>
 
         <Section
+          id="crash"
+          title="Go on, kill the worker"
+          intro="Every finished step is saved. When a worker dies, another one continues from there. This is a simulation, and faster than the real thing: in our crash test, recovery took 25 to 58 seconds."
+        >
+          <CrashLab />
+        </Section>
+
+        <Section
+          id="workflows"
+          title="Agents that work together"
+          intro="Choose how the work flows. In the last example, the decision is yours. These are simplified drawings, not real runs."
+        >
+          <WorkflowLab />
+        </Section>
+
+        <Section
           id="features"
           title="What works today"
           intro="A small, solid base for running agents. You can use all of this now."
         >
-          <ul className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex flex-col gap-3 bg-background p-6">
-                <Icon aria-hidden="true" className="size-5" />
-                <h3 className="font-medium">{title}</h3>
+          <ul className="grid gap-px border bg-border sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(({ icon, title, text }) => (
+              <li key={title} className="group/dots flex flex-col gap-4 bg-background p-6 md:p-8">
+                <DotIcon name={icon} />
+                <h3 className="mt-6 text-2xl tracking-tight">{title}</h3>
                 <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
               </li>
             ))}
@@ -158,25 +206,9 @@ export default function HomePage() {
         <Section
           id="architecture"
           title="Where it is going"
-          intro="This is the planned architecture, not what you can run today. The runtime, worker, HTTP API, tools, memory, evaluation, governance, tracing, storage and dashboard are built. The other parts are still to come."
+          intro="This is the target design. Object storage is still to come, and everything else works today. Pick a part to see what it does, or follow a request."
         >
-          <div className="overflow-x-auto rounded-xl border p-4 md:p-8">
-            {[
-              { image: architectureLight as { src: string }, className: "dark:hidden" },
-              { image: architectureDark as { src: string }, className: "hidden dark:block" },
-            ].map(({ image, className }) => (
-              // A vector image gains nothing from Next.js's image component.
-              <img
-                key={className}
-                src={image.src}
-                width={1220}
-                height={850}
-                loading="lazy"
-                alt="Users reach the dashboard and API in the control plane, which starts agents in the execution plane. Both use the data layer, and the execution plane calls model providers."
-                className={`h-auto w-full min-w-[44rem] ${className}`}
-              />
-            ))}
-          </div>
+          <ArchitectureMap />
           <div className="grid gap-8 md:grid-cols-2">
             <Checklist title="Built" items={built} done />
             <Checklist title="Planned" items={planned} />
@@ -192,11 +224,14 @@ export default function HomePage() {
             {steps.map(({ title, text, command }, index) => (
               <li
                 key={title}
-                className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-10"
+                className="border-t pt-6 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-10"
               >
                 <div className="flex flex-col gap-2">
-                  <h3 className="font-medium">
-                    <span className="text-muted-foreground tabular-nums">{index + 1}.</span> {title}
+                  <h3 className="flex flex-col gap-3 text-2xl tracking-tight">
+                    <span className="text-6xl leading-none tracking-tighter tabular-nums">
+                      0{index + 1}
+                    </span>
+                    {title}
                   </h3>
                   <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
                 </div>
@@ -206,10 +241,17 @@ export default function HomePage() {
           </ol>
         </Section>
       </main>
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4 px-4 py-8 text-muted-foreground text-sm md:px-8">
-          <p>AgentWeave is open source under the MIT License.</p>
+      <footer>
+        <DotWord />
+        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-4 py-8 text-muted-foreground text-sm md:px-8">
+          <p className="max-w-2xl">
+            AgentWeave is open source under the MIT License. It is an independent project, not made
+            or endorsed by Vercel. Vercel and its logo are trademarks of Vercel, Inc.
+          </p>
           <nav aria-label="Footer" className="flex gap-6">
+            <a href={AI_SDK_URL} className="hover:text-foreground">
+              AI SDK
+            </a>
             <a href={GITHUB_URL} className="hover:text-foreground">
               GitHub
             </a>
@@ -229,21 +271,19 @@ export default function HomePage() {
 function Section(props: { id: string; title: string; intro: string; children: ReactNode }) {
   const { id, title, intro, children } = props;
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="mx-auto flex max-w-6xl scroll-mt-16 flex-col gap-10 px-4 py-20 md:px-8 md:py-28"
-    >
-      <div className="flex max-w-2xl flex-col gap-3">
-        <h2
-          id={`${id}-title`}
-          className="text-balance font-semibold text-3xl tracking-tight md:text-4xl"
-        >
-          {title}
-        </h2>
-        <p className="text-muted-foreground leading-relaxed">{intro}</p>
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-16 border-b">
+      <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 py-20 md:px-8 md:py-28">
+        <div className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-16">
+          <h2
+            id={`${id}-title`}
+            className="text-balance font-medium text-4xl leading-none tracking-[-0.04em] md:text-6xl"
+          >
+            {title}
+          </h2>
+          <p className="text-muted-foreground leading-relaxed">{intro}</p>
+        </div>
+        {children}
       </div>
-      {children}
     </section>
   );
 }
@@ -251,14 +291,14 @@ function Section(props: { id: string; title: string; intro: string; children: Re
 function Checklist({ title, items, done }: { title: string; items: string[]; done?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="font-medium">{title}</h3>
+      <h3 className="section-title">{title}</h3>
       <ul className="flex flex-col gap-2.5 text-sm">
         {items.map((item) => (
           <li key={item} className="flex items-center gap-3">
             {done ? (
-              <CheckIcon aria-hidden="true" className="size-4 text-emerald-600" />
+              <CheckIcon aria-hidden="true" className="size-4" />
             ) : (
-              <span aria-hidden="true" className="mx-1 size-2 rounded-full border" />
+              <span aria-hidden="true" className="mx-1 size-2 border border-foreground" />
             )}
             <span className={done ? "" : "text-muted-foreground"}>{item}</span>
           </li>

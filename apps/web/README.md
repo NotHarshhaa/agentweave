@@ -12,6 +12,13 @@ pnpm --filter @agentweave/web build    # Writes the site to out/
 
 Import the repository and set the root directory to `apps/web`. It needs no environment variables.
 
+## Interactive sections
+
+The dotted drawings in the hero and the footer are in `lib/dot-shapes.ts`. Each is a function that
+draws on a small canvas, on which every pixel becomes a dot. The crash and workflow sections are
+simulations, not recordings, and the page says so. Their rules are in `lib/crash-simulation.ts` and
+`lib/workflow-patterns.ts`.
+
 ## Recordings
 
 The demo shows the files in `recordings`, which are the stored events of real runs. To add one, run an

@@ -38,12 +38,12 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
       </PageHeader>
       <PageBody>
         <div className="flex flex-col gap-1">
-          <h2 className="font-semibold text-2xl tracking-tight">{name}</h2>
+          <h2 className="page-title">{name}</h2>
           {description && <p className="text-muted-foreground">{description}</p>}
         </div>
         <EvaluationStart datasetId={id} targets={targets} />
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Recent tests</h2>
+          <h2 className="section-title">Recent tests</h2>
           {runs.data.runs.length === 0 && (
             <p className="text-muted-foreground text-sm">No agent was tested with it yet.</p>
           )}
@@ -76,7 +76,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
           </ul>
         </section>
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Cases</h2>
+          <h2 className="section-title">Cases</h2>
           <ul className="flex flex-col gap-2">
             {cases.map((item) => (
               <li key={item.id} className="flex flex-col gap-1 rounded-lg border p-4 text-sm">

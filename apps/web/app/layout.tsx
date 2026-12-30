@@ -1,9 +1,12 @@
 import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
-import "@agentweave/ui/globals.css";
+import "./site.css";
+
+// The optical size gives large titles and numbers their tighter display shapes.
+const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter" });
 
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const title = "AgentWeave: build and run AI agents in TypeScript";
@@ -22,7 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} motion-safe:scroll-smooth`}
+      className={`${inter.variable} ${GeistMono.variable} motion-safe:scroll-smooth`}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased">

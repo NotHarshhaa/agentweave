@@ -18,7 +18,7 @@ export default async function MemoryPage({ params }: { params: Promise<{ id: str
       <PageHeader title={name} />
       <PageBody>
         <div className="flex flex-col gap-1">
-          <h2 className="font-semibold text-2xl tracking-tight">{name}</h2>
+          <h2 className="page-title">{name}</h2>
           <p className="text-muted-foreground">{description}</p>
           <p className="break-all text-muted-foreground text-xs">
             Tools <Code>{`memory__${id}__search`}</Code> and <Code>{`memory__${id}__save`}</Code> ·
@@ -28,7 +28,7 @@ export default async function MemoryPage({ params }: { params: Promise<{ id: str
         <MemorySearch memoryId={id} />
         <EntryForm memoryId={id} />
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">
+          <h2 className="section-title">
             {entryCount > entries.length
               ? `The latest ${entries.length} of ${entryCount}`
               : "Texts"}

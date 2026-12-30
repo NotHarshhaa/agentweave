@@ -35,7 +35,7 @@ export default async function WorkflowPage({ params }: { params: Promise<{ id: s
       </PageHeader>
       <PageBody>
         <div className="flex flex-col gap-1">
-          <h2 className="font-semibold text-2xl tracking-tight">{name}</h2>
+          <h2 className="page-title">{name}</h2>
           {description && <p className="text-muted-foreground">{description}</p>}
         </div>
         <WorkflowStart id={id} />
@@ -56,7 +56,7 @@ export default async function WorkflowPage({ params }: { params: Promise<{ id: s
           )}
         />
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-sm">Recent runs</h2>
+          <h2 className="section-title">Recent runs</h2>
           {runs.data.runs.length === 0 && (
             <p className="text-muted-foreground text-sm">It has not run yet.</p>
           )}
