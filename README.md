@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-# AgentWeave
+<h1 align="center"><strong>AgentWeave</strong></h1>
 
 <p align="center"><strong>Open-source AI Agent Engineering Platform</strong></p>
 
