@@ -2,6 +2,7 @@ import { Button } from "@agentweave/ui/components/button";
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ArchitectureMap } from "@/components/architecture-map";
+import { CapabilityExplorer } from "@/components/capability-explorer";
 import { Command } from "@/components/command";
 import { CrashLab } from "@/components/crash-lab";
 import { Demo } from "@/components/demo";
@@ -9,10 +10,13 @@ import { DotIcon } from "@/components/dot-icon";
 import type { DotIconName } from "@/components/dot-icon";
 import { DotWord } from "@/components/dot-word";
 import { HeroShapes } from "@/components/hero-shapes";
+import { ProviderLogo } from "@/components/provider-logo";
+import type { ProviderName } from "@/components/provider-logo";
 import { SdkShowcase } from "@/components/sdk-showcase";
 import { SiteHeader } from "@/components/site-header";
 import { VercelLogo } from "@/components/vercel-logo";
 import { WorkflowLab } from "@/components/workflow-lab";
+import { capabilities } from "@/lib/capabilities";
 import { AI_SDK_URL, GITHUB_URL } from "@/lib/links";
 
 const features: { icon: DotIconName; title: string; text: string }[] = [
@@ -63,15 +67,18 @@ const features: { icon: DotIconName; title: string; text: string }[] = [
   },
 ];
 
-const worksWith = [
-  "Vercel AI Gateway",
-  "Google Gemini",
-  "OpenAI",
-  "Anthropic",
-  "MCP",
-  "PostgreSQL",
-  "OpenTelemetry",
+const worksWith: { logo: ProviderName; name: string }[] = [
+  { logo: "vercel", name: "Vercel AI Gateway" },
+  { logo: "gemini", name: "Google Gemini" },
+  { logo: "openai", name: "OpenAI" },
+  { logo: "anthropic", name: "Anthropic" },
+  { logo: "mcp", name: "MCP" },
+  { logo: "postgresql", name: "PostgreSQL" },
+  { logo: "opentelemetry", name: "OpenTelemetry" },
 ];
+
+const builtCount = capabilities.flatMap(({ built }) => built).length;
+const plannedCount = capabilities.flatMap(({ planned }) => planned).length;
 
 const steps = [
   {
@@ -148,9 +155,15 @@ export default function HomePage() {
           </div>
         </section>
         <section aria-label="Works with" className="border-b">
-          <ul className="mx-auto flex max-w-7xl flex-wrap justify-between gap-x-8 gap-y-3 px-4 py-6 text-sm md:px-8">
-            {worksWith.map((name) => (
-              <li key={name}>{name}</li>
+          <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-px bg-border sm:grid-cols-4 lg:grid-cols-7 xl:border-x">
+            {worksWith.map(({ logo, name }) => (
+              <li
+                key={name}
+                className="flex flex-col items-center gap-3 bg-background px-2 py-7 text-center text-sm transition-colors last:col-span-2 hover:bg-primary hover:text-primary-foreground lg:last:col-span-1"
+              >
+                <ProviderLogo name={logo} className="size-7" />
+                {name}
+              </li>
             ))}
           </ul>
         </section>
@@ -185,6 +198,14 @@ export default function HomePage() {
           intro="Choose how the work flows. In the last example, the decision is yours. These are simplified drawings, not real runs."
         >
           <WorkflowLab />
+        </Section>
+
+        <Section
+          id="capabilities"
+          title="Core capabilities"
+          intro={`Ten areas, from the first draft of an agent to running it every day. ${builtCount} of ${builtCount + plannedCount} parts work today, and the others are marked as planned.`}
+        >
+          <CapabilityExplorer />
         </Section>
 
         <Section
@@ -246,7 +267,8 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-4 py-8 text-muted-foreground text-sm md:px-8">
           <p className="max-w-2xl">
             AgentWeave is open source under the MIT License. It is an independent project, not made
-            or endorsed by Vercel. Vercel and its logo are trademarks of Vercel, Inc.
+            or endorsed by Vercel. Vercel and its logo are trademarks of Vercel, Inc. The other
+            logos belong to their owners.
           </p>
           <nav aria-label="Footer" className="flex gap-6">
             <a href={AI_SDK_URL} className="hover:text-foreground">
