@@ -113,9 +113,11 @@ To try the example without a database, leave `DATABASE_URL` empty. Its history i
 
 ## Architecture
 
-AgentWeave follows a modular architecture with a clear separation between the control plane and execution plane.
+AgentWeave is designed around a modular architecture with a clear separation between the control plane and execution plane.
 
-### High-Level Architecture
+### Planned Architecture
+
+> This diagram shows the target design, not what you can run today. So far, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. The dashboard, multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
 
 ```mermaid
 flowchart TB
@@ -140,7 +142,6 @@ flowchart TB
 
     subgraph DATA["DATA AND INFRASTRUCTURE"]
         PG[("PostgreSQL + pgvector")]
-        RD[("Redis + BullMQ")]
         OT["OpenTelemetry"]
         OBJ["Object Storage"]
     end
@@ -165,8 +166,7 @@ flowchart TB
 
     API --> PG
     RT --> PG
-    RT --> RD
-    AW --> RD
+    AW --> PG
     RT --> OT
     API --> OBJ
 ```
