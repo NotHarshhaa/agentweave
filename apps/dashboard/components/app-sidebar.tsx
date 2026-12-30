@@ -4,7 +4,7 @@ import { ActivityIcon, BotIcon, MoonIcon, SparklesIcon, SunIcon } from "lucide-r
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Logo } from "@/components/logo";
+import { Logo } from "@agentweave/ui/components/logo";
 import {
   Sidebar,
   SidebarContent,
@@ -16,7 +16,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar";
+} from "@agentweave/ui/components/sidebar";
 
 const links = [
   { href: "/", label: "New run", icon: SparklesIcon },

@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { statusLabel } from "@/components/status-badge";
+import { statusLabel } from "@agentweave/ui/run/status-badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@agentweave/ui/components/select";
 import { runStatuses } from "@/lib/types";
 
 const ALL = "all";

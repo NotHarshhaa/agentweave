@@ -15,4 +15,5 @@ coverage/
 .workflow-data/
 .swc/
 .next/
+apps/web/out/
 next-env.d.ts

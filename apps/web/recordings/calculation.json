@@ -1,0 +1,113 @@
+{
+  "prompt": "What is 17.5% of 2340?",
+  "events": [
+    {
+      "type": "execution.started",
+      "timestamp": "2026-12-30T04:51:13.230Z",
+      "data": {
+        "model": {
+          "provider": "google",
+          "modelId": "gemini-3.1-flash-lite"
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:51:13.230Z",
+      "data": {
+        "step": 1
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:51:13.772Z",
+      "data": {
+        "step": 1,
+        "text": "",
+        "finishReason": "tool-calls",
+        "usage": {
+          "inputTokens": 123,
+          "outputTokens": 24,
+          "totalTokens": 147
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:13.840Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "input": {
+          "expression": "0.175 * 2340"
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:13.847Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "output": {
+          "result": 409.5
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:51:13.897Z",
+      "data": {
+        "step": 2
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:14.277Z",
+      "data": {
+        "step": 2,
+        "text": "17"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:14.328Z",
+      "data": {
+        "step": 2,
+        "text": ".5% of 2340 is 409.5."
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:14.332Z",
+      "data": {
+        "step": 2,
+        "text": ""
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:51:14.333Z",
+      "data": {
+        "step": 2,
+        "text": "17.5% of 2340 is 409.5.",
+        "finishReason": "stop",
+        "usage": {
+          "inputTokens": 169,
+          "outputTokens": 19,
+          "totalTokens": 188
+        }
+      }
+    },
+    {
+      "type": "agent.completed",
+      "timestamp": "2026-12-30T04:51:14.390Z",
+      "data": {
+        "text": "17.5% of 2340 is 409.5.",
+        "finishReason": "stop"
+      }
+    }
+  ]
+}

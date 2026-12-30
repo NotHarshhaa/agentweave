@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@agentweave/ui/components/sidebar";
 
 export function PageHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (

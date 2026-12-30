@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@agentweave/ui/components",
+    "utils": "@agentweave/ui/lib/utils",
+    "ui": "@agentweave/ui/components",
+    "lib": "@agentweave/ui/lib",
+    "hooks": "@agentweave/ui/hooks"
+  }
+}

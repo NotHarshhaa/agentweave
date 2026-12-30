@@ -17,8 +17,8 @@ import {
   PromptInputTextarea,
   PromptInputTools,
   usePromptInputController,
-} from "@/components/ai-elements/prompt-input";
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+} from "@agentweave/ui/components/ai-elements/prompt-input";
+import { Suggestion, Suggestions } from "@agentweave/ui/components/ai-elements/suggestion";
 import { startRun } from "@/lib/run-actions";
 
 interface ComposerProps {
