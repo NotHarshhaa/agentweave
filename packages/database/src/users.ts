@@ -141,6 +141,7 @@ export class UserStore {
         .returning(userColumns);
       if (!user) return "invalid_invite";
       await tx.delete(sessions).where(eq(sessions.userId, user.id));
+      await revokeResets(tx, user.id);
       return startSession(tx, user);
     });
   }
@@ -192,6 +193,7 @@ export class UserStore {
       await tx
         .delete(sessions)
         .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(token))));
+      await revokeResets(tx, userId);
     });
     return true;
   }
@@ -240,6 +242,11 @@ export class UserStore {
       return updated;
     });
   }
+}
+
+/** Older links must not undo a password that the user has just chosen. */
+async function revokeResets(tx: Database, userId: string): Promise<void> {
+  await tx.delete(invites).where(and(eq(invites.userId, userId), isOpen()));
 }
 
 const daysFromNow = (days: number) => new Date(Date.now() + days * DAY_MS);

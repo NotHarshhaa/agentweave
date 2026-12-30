@@ -588,6 +588,19 @@ describe("tool permissions", () => {
     expect((await store.getApproval(approval.id))?.status).toBe("expired");
   });
 
+  it("wakes a cancelled run that began to wait at the last moment", async () => {
+    const { runtime, store, wakeRun } = setup(mockModel(toolCall("calculator", sum)));
+    const { result } = await runtime.stream({ agent: asking, input });
+    const { executionId } = await pendingApproval(store);
+    const record = (await store.getExecution(executionId))!;
+    // What a process would have read just before the run began to wait.
+    vi.spyOn(store, "getExecution").mockResolvedValueOnce({ ...record, status: "running" });
+    await runtime.cancel(executionId);
+    expect(wakeRun).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+    expect((await result).status).toBe("cancelled");
+  });
+
   it("refuses to run such agents in a process that cannot wait", async () => {
     const { ApprovalUnsupportedError, ToolLoopRuntime } = await import("../src/index.js");
     const runtime = new ToolLoopRuntime({

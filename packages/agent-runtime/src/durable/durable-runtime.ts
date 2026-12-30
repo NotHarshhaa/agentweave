@@ -125,13 +125,13 @@ export class DurableRuntime implements AgentRuntime {
    * ignores its signal may still take effect, but nothing follows it.
    */
   async cancel(executionId: string, reason = "Cancelled"): Promise<void> {
-    const waiting = (await this.#store.getExecution(executionId))?.status === "waiting";
     await this.#store.finishExecution(executionId, {
       type: "execution.cancelled",
       data: { reason },
     });
-    // It has ended either way. This lets its run in the queue end too.
-    if (waiting) await this.#wakeRun(executionId).catch(() => {});
+    // It has ended either way. This lets its run in the queue end too, if it waits for a person. That
+    // is not checked first, because it could begin to wait in between, and then nobody would wake it.
+    await this.#wakeRun(executionId).catch(() => {});
   }
 
   /**

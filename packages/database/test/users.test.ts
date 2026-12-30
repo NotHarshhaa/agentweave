@@ -112,6 +112,24 @@ describe.each(targets)("UserStore on $name", ({ open, skip }) => {
       expect(await users.resetPassword(reset!.token, next)).toBe("invalid_invite");
     });
 
+    it("ends all links for a new password once the password has changed", async () => {
+      const user = newUser();
+      const {
+        token,
+        user: { id },
+      } = await join("member", user);
+      const link = async () => (await users.createPasswordReset(id, "Me"))!.token;
+      const [older, newer] = [await link(), await link()];
+      const session = (await users.resetPassword(newer, password)) as Session;
+      expect(session.token).not.toBe(token);
+      expect(await users.resetPassword(older, "another long password")).toBe("invalid_invite");
+
+      const unused = await link();
+      const change = { current: password, next: "another long password", token: session.token };
+      expect(await users.changePassword(id, change)).toBe(true);
+      expect(await users.getInvite(unused)).toBeNull();
+    });
+
     it("shuts out disabled users at once", async () => {
       await join("admin");
       const user = newUser();
