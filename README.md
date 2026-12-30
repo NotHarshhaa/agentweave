@@ -119,6 +119,14 @@ AgentWeave is designed around a modular architecture with a clear separation bet
 
 > This diagram shows the target design, not what you can run today. So far, the HTTP API, agent runtime, worker, custom tools, model providers and PostgreSQL storage are built. The dashboard, multi-agent orchestration, MCP, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+  <img src="assets/architecture-light.svg" alt="AgentWeave planned architecture. Users reach the Next.js dashboard and Platform API in the control plane, which starts agents in the execution plane. Both planes use the data and infrastructure layer, and the execution plane calls LLM providers." width="100%">
+</picture>
+
+<details>
+<summary>View as a Mermaid diagram</summary>
+
 ```mermaid
 flowchart TB
     U["Developers and Users"]
@@ -170,6 +178,8 @@ flowchart TB
     RT --> OT
     API --> OBJ
 ```
+
+</details>
 
 ### Architectural Principles
 
