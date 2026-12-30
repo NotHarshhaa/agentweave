@@ -14,6 +14,8 @@ const cell =
   "flex h-full cursor-pointer items-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 const iconCell = cn(cell, "w-14 justify-center border-l hover:bg-accent [&_svg]:size-[1.125rem]");
 
+const bar = sections.filter(({ menuOnly }) => !menuOnly);
+
 /** Shows where on the page somebody is. On small screens the links are in a menu. */
 export function SiteHeader() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -59,7 +61,7 @@ export function SiteHeader() {
           AgentWeave
         </a>
         <nav aria-label="Main" className="hidden border-l lg:flex">
-          {sections.map(({ id, label }) => (
+          {bar.map(({ id, label }) => (
             <a
               key={id}
               href={`#${id}`}

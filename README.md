@@ -42,6 +42,15 @@ Built around **Vercel AI SDK**, AgentWeave provides a TypeScript-first foundatio
 
 The platform is designed to support both managed cloud deployments and self-hosted infrastructure.
 
+### See it before you try it
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/approval-dark.webp">
+  <img src="apps/web/public/screenshots/approval-light.webp" alt="Approval. The agent waits until a person approves the refund, or says why not." width="100%">
+</picture>
+
+The agent waits until a person approves the refund, or says why not. There are [pictures of every page](#screenshots) below.
+
 ## Vision
 
 Our vision is to make AI agent engineering more accessible, modular, observable, secure, and production-ready.
@@ -287,6 +296,208 @@ pnpm user invite admin    # Prints a link with which you create your account
 - **Audit log:** see who changed what.
 
 See the [dashboard's README](apps/dashboard).
+
+#### Screenshots
+
+The shop, its people and all numbers in these pictures are made up. Click a picture to enlarge it.
+
+**Run**
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/home-dark.webp">
+        <img src="apps/web/public/screenshots/home-light.webp" alt="New run. Pick an agent, give it a task, and see what ran last." width="100%">
+      </picture>
+      <br><strong>New run</strong><br>Pick an agent, give it a task, and see what ran last.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/run-dark.webp">
+        <img src="apps/web/public/screenshots/run-light.webp" alt="Run. Follow every step, and open a tool call to see what went in and out." width="100%">
+      </picture>
+      <br><strong>Run</strong><br>Follow every step, and open a tool call to see what went in and out.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/approval-dark.webp">
+        <img src="apps/web/public/screenshots/approval-light.webp" alt="Approval. The agent waits until a person approves the refund, or says why not." width="100%">
+      </picture>
+      <br><strong>Approval</strong><br>The agent waits until a person approves the refund, or says why not.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/approvals-dark.webp">
+        <img src="apps/web/public/screenshots/approvals-light.webp" alt="All approvals. Everything that waits for a decision, in one place." width="100%">
+      </picture>
+      <br><strong>All approvals</strong><br>Everything that waits for a decision, in one place.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/conversation-dark.webp">
+        <img src="apps/web/public/screenshots/conversation-light.webp" alt="Conversation. Talk to an agent that remembers what was said before." width="100%">
+      </picture>
+      <br><strong>Conversation</strong><br>Talk to an agent that remembers what was said before.
+    </td>
+  </tr>
+</table>
+
+**Build**
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/agents-dark.webp">
+        <img src="apps/web/public/screenshots/agents-light.webp" alt="Agents. All agents of a project, with their models and tools." width="100%">
+      </picture>
+      <br><strong>Agents</strong><br>All agents of a project, with their models and tools.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/builder-dark.webp">
+        <img src="apps/web/public/screenshots/builder-light.webp" alt="Agent builder. Edit a draft and try it in the playground, then publish it as a new version." width="100%">
+      </picture>
+      <br><strong>Agent builder</strong><br>Edit a draft and try it in the playground, then publish it as a new version.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/workflow-editor-dark.webp">
+        <img src="apps/web/public/screenshots/workflow-editor-light.webp" alt="Workflow editor. Choose who does what, and pass answers from one step to the next." width="100%">
+      </picture>
+      <br><strong>Workflow editor</strong><br>Choose who does what, and pass answers from one step to the next.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/workflow-dark.webp">
+        <img src="apps/web/public/screenshots/workflow-light.webp" alt="Workflow run. Two agents collect the facts, one writes the report, and one checks it." width="100%">
+      </picture>
+      <br><strong>Workflow run</strong><br>Two agents collect the facts, one writes the report, and one checks it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/memory-dark.webp">
+        <img src="apps/web/public/screenshots/memory-light.webp" alt="Memory. Texts that agents find by their meaning, and can add to if you approve." width="100%">
+      </picture>
+      <br><strong>Memory</strong><br>Texts that agents find by their meaning, and can add to if you approve.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/mcp-dark.webp">
+        <img src="apps/web/public/screenshots/mcp-light.webp" alt="MCP servers. Connect a server by its address, and give its tools to your agents." width="100%">
+      </picture>
+      <br><strong>MCP servers</strong><br>Connect a server by its address, and give its tools to your agents.
+    </td>
+  </tr>
+</table>
+
+**Check**
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/runs-dark.webp">
+        <img src="apps/web/public/screenshots/runs-light.webp" alt="Runs. Every run, with its status, duration, tokens and cost." width="100%">
+      </picture>
+      <br><strong>Runs</strong><br>Every run, with its status, duration, tokens and cost.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/trace-dark.webp">
+        <img src="apps/web/public/screenshots/trace-light.webp" alt="Trace. Where the time went: model calls, tool calls, and waiting for a person." width="100%">
+      </picture>
+      <br><strong>Trace</strong><br>Where the time went: model calls, tool calls, and waiting for a person.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/dataset-dark.webp">
+        <img src="apps/web/public/screenshots/dataset-light.webp" alt="Dataset. Questions for an agent, and what must be true of its answers." width="100%">
+      </picture>
+      <br><strong>Dataset</strong><br>Questions for an agent, and what must be true of its answers.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/evaluation-dark.webp">
+        <img src="apps/web/public/screenshots/evaluation-light.webp" alt="Test results. See what got better or worse since the last test." width="100%">
+      </picture>
+      <br><strong>Test results</strong><br>See what got better or worse since the last test.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/usage-dark.webp">
+        <img src="apps/web/public/screenshots/usage-light.webp" alt="Usage. What agents and models cost, day by day." width="100%">
+      </picture>
+      <br><strong>Usage</strong><br>What agents and models cost, day by day.
+    </td>
+  </tr>
+</table>
+
+**Manage**
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/budgets-dark.webp">
+        <img src="apps/web/public/screenshots/budgets-light.webp" alt="Budgets. Limit what an organization, a project or an agent may spend." width="100%">
+      </picture>
+      <br><strong>Budgets</strong><br>Limit what an organization, a project or an agent may spend.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/prices-dark.webp">
+        <img src="apps/web/public/screenshots/prices-light.webp" alt="Model prices. Enter what your models cost, and every run has a price." width="100%">
+      </picture>
+      <br><strong>Model prices</strong><br>Enter what your models cost, and every run has a price.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/organization-dark.webp">
+        <img src="apps/web/public/screenshots/organization-light.webp" alt="Organization. Give each team its own project, and choose who may manage it." width="100%">
+      </picture>
+      <br><strong>Organization</strong><br>Give each team its own project, and choose who may manage it.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/users-dark.webp">
+        <img src="apps/web/public/screenshots/users-light.webp" alt="Users. Invite people, and choose what they may do." width="100%">
+      </picture>
+      <br><strong>Users</strong><br>Invite people, and choose what they may do.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/api-keys-dark.webp">
+        <img src="apps/web/public/screenshots/api-keys-light.webp" alt="API keys. Let your own applications start agents." width="100%">
+      </picture>
+      <br><strong>API keys</strong><br>Let your own applications start agents.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/audit-dark.webp">
+        <img src="apps/web/public/screenshots/audit-light.webp" alt="Audit log. Who changed what, and when." width="100%">
+      </picture>
+      <br><strong>Audit log</strong><br>Who changed what, and when.
+    </td>
+  </tr>
+</table>
 
 ---
 
