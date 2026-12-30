@@ -3,8 +3,8 @@ dist
 pnpm-lock.yaml
 packages/database/migrations
 .next
+apps/web/out
 next-env.d.ts
-apps/dashboard/components/ui
-apps/dashboard/components/ai-elements
-apps/dashboard/hooks
+packages/ui/src/components
+packages/ui/src/hooks
 *.md

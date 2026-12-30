@@ -1,0 +1,257 @@
+{
+  "prompt": "I sell 3 plans: 120 users at $9, 45 at $29 and 12 at $99 per month. Calculate the revenue of each plan and the total, then the total after a 12.5% fee. Show a table and one short tip.",
+  "events": [
+    {
+      "type": "execution.started",
+      "timestamp": "2026-12-30T04:51:25.003Z",
+      "data": {
+        "model": {
+          "provider": "google",
+          "modelId": "gemini-3.1-flash-lite"
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:51:25.003Z",
+      "data": {
+        "step": 1
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:51:25.605Z",
+      "data": {
+        "step": 1,
+        "text": "",
+        "finishReason": "tool-calls",
+        "usage": {
+          "inputTokens": 172,
+          "outputTokens": 114,
+          "totalTokens": 286
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:25.730Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "input": {
+          "expression": "120 * 9"
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:25.745Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "output": {
+          "result": 1080
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:25.766Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-2",
+        "toolName": "calculator",
+        "input": {
+          "expression": "45 * 29"
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:25.784Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-3",
+        "toolName": "calculator",
+        "input": {
+          "expression": "12 * 99"
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:25.798Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-4",
+        "toolName": "calculator",
+        "input": {
+          "expression": "1080 + 1305 + 1188"
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:25.780Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-2",
+        "toolName": "calculator",
+        "output": {
+          "result": 1305
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:51:25.815Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-5",
+        "toolName": "calculator",
+        "input": {
+          "expression": "3573 * (1 - 0.125)"
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:25.795Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-3",
+        "toolName": "calculator",
+        "output": {
+          "result": 1188
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:25.804Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-4",
+        "toolName": "calculator",
+        "output": {
+          "result": 3573
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:51:25.824Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-5",
+        "toolName": "calculator",
+        "output": {
+          "result": 3126.375
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:51:25.908Z",
+      "data": {
+        "step": 2
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.354Z",
+      "data": {
+        "step": 2,
+        "text": "### Revenue"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.403Z",
+      "data": {
+        "step": 2,
+        "text": " Breakdown\n\n| Plan | Users | Price | Revenue |\n| :--- | :--- |"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.478Z",
+      "data": {
+        "step": 2,
+        "text": " :--- | :--- |\n| Basic | 120 | $9 | $1,080 |\n| Standard"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.529Z",
+      "data": {
+        "step": 2,
+        "text": " | 45 | $29 | $1,305 |\n| Premium | 12 |"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.612Z",
+      "data": {
+        "step": 2,
+        "text": " $99 | $1,188 |\n| **Total** | | | **$3,5"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.663Z",
+      "data": {
+        "step": 2,
+        "text": "73** |\n\n*   **Total after 12.5% fee:** $3,126.38\n\n***"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.716Z",
+      "data": {
+        "step": 2,
+        "text": "\n\n**Tip:** Focus on moving your \"Basic\" users to the \"Standard\" plan; increasing the price/value"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.772Z",
+      "data": {
+        "step": 2,
+        "text": " for your largest user segment will have the greatest impact on your bottom line."
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:51:26.779Z",
+      "data": {
+        "step": 2,
+        "text": ""
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:51:26.783Z",
+      "data": {
+        "step": 2,
+        "text": "### Revenue Breakdown\n\n| Plan | Users | Price | Revenue |\n| :--- | :--- | :--- | :--- |\n| Basic | 120 | $9 | $1,080 |\n| Standard | 45 | $29 | $1,305 |\n| Premium | 12 | $99 | $1,188 |\n| **Total** | | | **$3,573** |\n\n*   **Total after 12.5% fee:** $3,126.38\n\n***\n\n**Tip:** Focus on moving your \"Basic\" users to the \"Standard\" plan; increasing the price/value for your largest user segment will have the greatest impact on your bottom line.",
+        "finishReason": "stop",
+        "usage": {
+          "inputTokens": 387,
+          "outputTokens": 165,
+          "totalTokens": 552
+        }
+      }
+    },
+    {
+      "type": "agent.completed",
+      "timestamp": "2026-12-30T04:51:26.832Z",
+      "data": {
+        "text": "### Revenue Breakdown\n\n| Plan | Users | Price | Revenue |\n| :--- | :--- | :--- | :--- |\n| Basic | 120 | $9 | $1,080 |\n| Standard | 45 | $29 | $1,305 |\n| Premium | 12 | $99 | $1,188 |\n| **Total** | | | **$3,573** |\n\n*   **Total after 12.5% fee:** $3,126.38\n\n***\n\n**Tip:** Focus on moving your \"Basic\" users to the \"Standard\" plan; increasing the price/value for your largest user segment will have the greatest impact on your bottom line.",
+        "finishReason": "stop"
+      }
+    }
+  ]
+}

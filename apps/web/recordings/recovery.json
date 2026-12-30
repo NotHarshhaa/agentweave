@@ -1,0 +1,385 @@
+{
+  "prompt": "Our API gets 48,000 requests a day and 3% fail. Calculate how many fail each day, then explain in about 400 words how to bring that number down.",
+  "events": [
+    {
+      "type": "execution.started",
+      "timestamp": "2026-12-30T04:58:53.487Z",
+      "data": {
+        "model": {
+          "provider": "google",
+          "modelId": "gemini-3.1-flash-lite"
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:58:53.487Z",
+      "data": {
+        "step": 1
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:58:53.922Z",
+      "data": {
+        "step": 1,
+        "text": "",
+        "finishReason": "tool-calls",
+        "usage": {
+          "inputTokens": 150,
+          "outputTokens": 24,
+          "totalTokens": 174
+        }
+      }
+    },
+    {
+      "type": "tool.call.started",
+      "timestamp": "2026-12-30T04:58:53.987Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "input": {
+          "expression": "48000 * 0.03"
+        }
+      }
+    },
+    {
+      "type": "tool.call.completed",
+      "timestamp": "2026-12-30T04:58:53.994Z",
+      "data": {
+        "step": 1,
+        "toolCallId": "call-1",
+        "toolName": "calculator",
+        "output": {
+          "result": 1440
+        }
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:58:54.047Z",
+      "data": {
+        "step": 2
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.431Z",
+      "data": {
+        "step": 2,
+        "text": "Each"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.533Z",
+      "data": {
+        "step": 2,
+        "text": " day, 1,440 requests fail.\n\nTo reduce this failure"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.612Z",
+      "data": {
+        "step": 2,
+        "text": " rate, you must adopt a systematic approach to observability, error handling, and infrastructure resilience. The goal is to move from reactive"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.668Z",
+      "data": {
+        "step": 2,
+        "text": " firefighting to proactive prevention.\n\n### 1. Observability: Find the Root Cause\nYou cannot fix what you cannot measure"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.755Z",
+      "data": {
+        "step": 2,
+        "text": ". Ensure you have comprehensive logging and distributed tracing (e.g., using OpenTelemetry). Categorize your failures into specific buckets"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.807Z",
+      "data": {
+        "step": 2,
+        "text": ":\n*   **Client-side errors (4xx):** Are users sending malformed data? Improve your API documentation,"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.863Z",
+      "data": {
+        "step": 2,
+        "text": " implement stricter validation schemas, and return helpful, actionable error messages.\n*   **Server-side errors (5xx):** These are"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:54.980Z",
+      "data": {
+        "step": 2,
+        "text": " your primary focus. Analyze your logs to identify recurring exceptions, database bottlenecks, or timeouts. Are specific endpoints failing more than others? Use"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:55.063Z",
+      "data": {
+        "step": 2,
+        "text": " tools like Sentry or Datadog to group errors by frequency and impact.\n\n### 2. Infrastructure and Resilience\n*"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:55.118Z",
+      "data": {
+        "step": 2,
+        "text": "   **Implement Retries with Exponential Backoff:** Network blips are inevitable. Ensure your client-side integrations implement retries with"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:55.192Z",
+      "data": {
+        "step": 2,
+        "text": " exponential backoff and jitter. This prevents \"thundering herd\" scenarios where a recovering service is immediately crushed by retrying"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:58:55.247Z",
+      "data": {
+        "step": 2,
+        "text": " clients.\n*   **Circuit Breakers:** If a downstream service (like a database or third-party API) is failing"
+      }
+    },
+    {
+      "type": "agent.step.started",
+      "timestamp": "2026-12-30T04:59:30.437Z",
+      "data": {
+        "step": 2,
+        "attempt": 2
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:30.993Z",
+      "data": {
+        "step": 2,
+        "text": "Every"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.041Z",
+      "data": {
+        "step": 2,
+        "text": " day, 1,440 requests fail.\n\nReducing a 3% failure rate requires"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.097Z",
+      "data": {
+        "step": 2,
+        "text": " a systematic approach to identifying root causes, improving system robustness, and implementing proactive monitoring.\n\n### 1. Root Cause Analysis"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.174Z",
+      "data": {
+        "step": 2,
+        "text": "\nThe first step is granular observability. You must categorize failures using error codes (e.g., 4xx vs. "
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.259Z",
+      "data": {
+        "step": 2,
+        "text": "5xx).\n*   **4xx errors:** If these are high, your API documentation may be unclear, or client"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.312Z",
+      "data": {
+        "step": 2,
+        "text": "-side integrations are flawed. Improving developer experience (DX) and providing clearer error messages can resolve these.\n*   **5xx errors"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.421Z",
+      "data": {
+        "step": 2,
+        "text": ":** These indicate server-side issues, such as database bottlenecks, unhandled exceptions, or service timeouts. Use distributed tracing (e"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.517Z",
+      "data": {
+        "step": 2,
+        "text": ".g., OpenTelemetry) to pinpoint exactly where the request chain breaks.\n\n### 2. Infrastructure Reliability\nIf"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.595Z",
+      "data": {
+        "step": 2,
+        "text": " failures are caused by traffic spikes or resource exhaustion, focus on elasticity and resilience:\n*   **Load Balancing & Autos"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.661Z",
+      "data": {
+        "step": 2,
+        "text": "caling:** Ensure your infrastructure scales horizontally based on CPU or request volume to handle peak loads without dropping connections.\n*   **Rate"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.753Z",
+      "data": {
+        "step": 2,
+        "text": " Limiting & Throttling:** Implement rate limiting to prevent individual users from overwhelming your services. This protects the stability of the API for all"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.813Z",
+      "data": {
+        "step": 2,
+        "text": " other users.\n*   **Circuit Breakers:** Implement the Circuit Breaker pattern. If a downstream service is failing, stop"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.900Z",
+      "data": {
+        "step": 2,
+        "text": " sending requests to it immediately. This prevents cascading failures, allowing the downstream system to recover rather than being continuously hammered.\n\n### 3. Code"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:31.989Z",
+      "data": {
+        "step": 2,
+        "text": "-Level Improvements\n*   **Retries with Exponential Backoff:** For transient errors (like network blips), configure"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.066Z",
+      "data": {
+        "step": 2,
+        "text": " clients to retry requests, but use exponential backoff to avoid a \"thundering herd\" problem that could worsen system load"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.126Z",
+      "data": {
+        "step": 2,
+        "text": ".\n*   **Asynchronous Processing:** If certain requests are expensive or slow, move them to an asynchronous queue ("
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.200Z",
+      "data": {
+        "step": 2,
+        "text": "e.g., RabbitMQ or Kafka) to ensure the API remains responsive.\n*   **Input Validation:** Fail"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.289Z",
+      "data": {
+        "step": 2,
+        "text": " fast. Perform strict input validation at the gateway level to reject malformed requests before they reach your core business logic, saving"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.369Z",
+      "data": {
+        "step": 2,
+        "text": " compute cycles.\n\n### 4. Continuous Testing\nImplement automated resilience testing, often called \"Chaos Engineering.\" By intentionally"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.423Z",
+      "data": {
+        "step": 2,
+        "text": " injecting faults—such as shutting down a database instance or introducing network latency—you can discover how your system behaves under du"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.480Z",
+      "data": {
+        "step": 2,
+        "text": "ress. This allows you to fix weaknesses in a controlled environment before they cause real failures.\n\nFinally, treat error rate as"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.598Z",
+      "data": {
+        "step": 2,
+        "text": " a **Service Level Objective (SLO)**. When failures exceed your internal threshold, trigger an automated alert to your engineering team. By moving from"
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.657Z",
+      "data": {
+        "step": 2,
+        "text": " reactive debugging to proactive architectural hardening, you can lower that 3% rate significantly."
+      }
+    },
+    {
+      "type": "agent.output.delta",
+      "timestamp": "2026-12-30T04:59:32.664Z",
+      "data": {
+        "step": 2,
+        "text": ""
+      }
+    },
+    {
+      "type": "agent.step.completed",
+      "timestamp": "2026-12-30T04:59:32.670Z",
+      "data": {
+        "step": 2,
+        "text": "Every day, 1,440 requests fail.\n\nReducing a 3% failure rate requires a systematic approach to identifying root causes, improving system robustness, and implementing proactive monitoring.\n\n### 1. Root Cause Analysis\nThe first step is granular observability. You must categorize failures using error codes (e.g., 4xx vs. 5xx).\n*   **4xx errors:** If these are high, your API documentation may be unclear, or client-side integrations are flawed. Improving developer experience (DX) and providing clearer error messages can resolve these.\n*   **5xx errors:** These indicate server-side issues, such as database bottlenecks, unhandled exceptions, or service timeouts. Use distributed tracing (e.g., OpenTelemetry) to pinpoint exactly where the request chain breaks.\n\n### 2. Infrastructure Reliability\nIf failures are caused by traffic spikes or resource exhaustion, focus on elasticity and resilience:\n*   **Load Balancing & Autoscaling:** Ensure your infrastructure scales horizontally based on CPU or request volume to handle peak loads without dropping connections.\n*   **Rate Limiting & Throttling:** Implement rate limiting to prevent individual users from overwhelming your services. This protects the stability of the API for all other users.\n*   **Circuit Breakers:** Implement the Circuit Breaker pattern. If a downstream service is failing, stop sending requests to it immediately. This prevents cascading failures, allowing the downstream system to recover rather than being continuously hammered.\n\n### 3. Code-Level Improvements\n*   **Retries with Exponential Backoff:** For transient errors (like network blips), configure clients to retry requests, but use exponential backoff to avoid a \"thundering herd\" problem that could worsen system load.\n*   **Asynchronous Processing:** If certain requests are expensive or slow, move them to an asynchronous queue (e.g., RabbitMQ or Kafka) to ensure the API remains responsive.\n*   **Input Validation:** Fail fast. Perform strict input validation at the gateway level to reject malformed requests before they reach your core business logic, saving compute cycles.\n\n### 4. Continuous Testing\nImplement automated resilience testing, often called \"Chaos Engineering.\" By intentionally injecting faults—such as shutting down a database instance or introducing network latency—you can discover how your system behaves under duress. This allows you to fix weaknesses in a controlled environment before they cause real failures.\n\nFinally, treat error rate as a **Service Level Objective (SLO)**. When failures exceed your internal threshold, trigger an automated alert to your engineering team. By moving from reactive debugging to proactive architectural hardening, you can lower that 3% rate significantly.",
+        "finishReason": "stop",
+        "usage": {
+          "inputTokens": 195,
+          "outputTokens": 547,
+          "totalTokens": 742
+        }
+      }
+    },
+    {
+      "type": "agent.completed",
+      "timestamp": "2026-12-30T04:59:32.744Z",
+      "data": {
+        "text": "Every day, 1,440 requests fail.\n\nReducing a 3% failure rate requires a systematic approach to identifying root causes, improving system robustness, and implementing proactive monitoring.\n\n### 1. Root Cause Analysis\nThe first step is granular observability. You must categorize failures using error codes (e.g., 4xx vs. 5xx).\n*   **4xx errors:** If these are high, your API documentation may be unclear, or client-side integrations are flawed. Improving developer experience (DX) and providing clearer error messages can resolve these.\n*   **5xx errors:** These indicate server-side issues, such as database bottlenecks, unhandled exceptions, or service timeouts. Use distributed tracing (e.g., OpenTelemetry) to pinpoint exactly where the request chain breaks.\n\n### 2. Infrastructure Reliability\nIf failures are caused by traffic spikes or resource exhaustion, focus on elasticity and resilience:\n*   **Load Balancing & Autoscaling:** Ensure your infrastructure scales horizontally based on CPU or request volume to handle peak loads without dropping connections.\n*   **Rate Limiting & Throttling:** Implement rate limiting to prevent individual users from overwhelming your services. This protects the stability of the API for all other users.\n*   **Circuit Breakers:** Implement the Circuit Breaker pattern. If a downstream service is failing, stop sending requests to it immediately. This prevents cascading failures, allowing the downstream system to recover rather than being continuously hammered.\n\n### 3. Code-Level Improvements\n*   **Retries with Exponential Backoff:** For transient errors (like network blips), configure clients to retry requests, but use exponential backoff to avoid a \"thundering herd\" problem that could worsen system load.\n*   **Asynchronous Processing:** If certain requests are expensive or slow, move them to an asynchronous queue (e.g., RabbitMQ or Kafka) to ensure the API remains responsive.\n*   **Input Validation:** Fail fast. Perform strict input validation at the gateway level to reject malformed requests before they reach your core business logic, saving compute cycles.\n\n### 4. Continuous Testing\nImplement automated resilience testing, often called \"Chaos Engineering.\" By intentionally injecting faults—such as shutting down a database instance or introducing network latency—you can discover how your system behaves under duress. This allows you to fix weaknesses in a controlled environment before they cause real failures.\n\nFinally, treat error rate as a **Service Level Objective (SLO)**. When failures exceed your internal threshold, trigger an automated alert to your engineering team. By moving from reactive debugging to proactive architectural hardening, you can lower that 3% rate significantly.",
+        "finishReason": "stop"
+      }
+    }
+  ]
+}

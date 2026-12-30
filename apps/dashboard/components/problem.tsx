@@ -1,5 +1,5 @@
 import { PlugZapIcon } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@agentweave/ui/components/alert";
 import type { ApiProblem } from "@/lib/api";
 
 const help: Record<ApiProblem, { title: string; text: string; commands?: string[] }> = {

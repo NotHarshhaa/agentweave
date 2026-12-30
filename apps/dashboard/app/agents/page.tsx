@@ -2,8 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/page";
 import { Problem } from "@/components/problem";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@agentweave/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@agentweave/ui/components/card";
 import { getAgents } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Agents" };

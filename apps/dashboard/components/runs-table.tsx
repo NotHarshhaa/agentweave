@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { StatusBadge } from "@/components/status-badge";
+import { StatusBadge } from "@agentweave/ui/run/status-badge";
 import { TimeAgo } from "@/components/time-ago";
 import {
   Table,
@@ -9,8 +9,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { formatDuration, formatNumber } from "@/lib/format";
+} from "@agentweave/ui/components/table";
+import { formatDuration, formatNumber } from "@agentweave/ui/run/format";
 import { isActive } from "@/lib/types";
 import type { RunSummary } from "@/lib/types";
 

@@ -1,0 +1,14 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!README.md", "$TURBO_ROOT$/assets/**"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "out/**"],
+      "env": ["VERCEL_PROJECT_PRODUCTION_URL"]
+    },
+    // Both write generated types to .next, so they must not run at the same time.
+    "typecheck": {
+      "dependsOn": ["^build", "build"]
+    }
+  }
+}

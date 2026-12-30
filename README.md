@@ -279,9 +279,11 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
 | [`api`](apps/api) | HTTP API: starts, streams and cancels executions, with API keys |
 | [`dashboard`](apps/dashboard) | Web dashboard, built with Next.js, shadcn/ui and AI Elements |
+| [`web`](apps/web) | Public website, with a demo that replays recorded runs |
+| [`ui`](packages/ui) | Interface components shared by the dashboard and the website |
 | [`worker`](apps/worker) | Runs durable executions, and resumes them after a crash |
 
-Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces. The exception is the types that the dashboard's AI Elements components use.
+Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule enforces. The exception is the types that the AI Elements components in `ui` use.
 
 ---
 

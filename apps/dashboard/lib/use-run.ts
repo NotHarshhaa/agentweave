@@ -2,7 +2,7 @@
 
 import type { ExecutionEvent, ExecutionEventType } from "@agentweave/agent-core";
 import { useEffect, useReducer, useState } from "react";
-import { applyEvent, emptyRun } from "./run-view";
+import { applyEvent, emptyRun } from "@agentweave/ui/run/run-view";
 import { isActive } from "./types";
 
 const eventTypes = Object.keys({

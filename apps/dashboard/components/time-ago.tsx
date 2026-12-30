@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatAgo } from "@/lib/format";
+import { formatAgo } from "@agentweave/ui/run/format";
 
 export function TimeAgo({ date }: { date: string }) {
   const [now, setNow] = useState(() => Date.now());

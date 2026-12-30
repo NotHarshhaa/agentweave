@@ -32,10 +32,4 @@ The API key stays on the server. The browser only talks to the dashboard.
 ## Components
 
 It is built with Next.js, [shadcn/ui](https://ui.shadcn.com) and Vercel's
-[AI Elements](https://elements.ai-sdk.dev). `components/ui`, `components/ai-elements` and `hooks` are
-copied in by their command-line tools, so avoid editing them. Add more from this folder:
-
-```bash
-pnpm dlx shadcn@latest add dialog
-pnpm dlx shadcn@latest add https://elements.ai-sdk.dev/api/registry/reasoning.json
-```
+[AI Elements](https://elements.ai-sdk.dev). The components live in [`packages/ui`](../../packages/ui), which the website shares. Its README says how to add more.

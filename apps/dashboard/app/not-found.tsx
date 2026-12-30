@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/page";
-import { Button } from "@/components/ui/button";
+import { Button } from "@agentweave/ui/components/button";
 
 export default function NotFound() {
   return (
