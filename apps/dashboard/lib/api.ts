@@ -1,4 +1,5 @@
 import "server-only";
+import type { EvaluationComparison } from "@agentweave/agent-core";
 import { redirect } from "next/navigation";
 import { getSessionToken } from "./session";
 import type {
@@ -6,10 +7,18 @@ import type {
   AgentVersion,
   ApiKey,
   Approval,
+  Conversation,
+  ConversationSummary,
+  Dataset,
+  DatasetSummary,
+  EvaluationRun,
+  EvaluationRunSummary,
   Invite,
   ManagedAgent,
   McpServer,
   Me,
+  Memory,
+  MemoryDetails,
   Run,
   RunSummary,
   ToolSummary,
@@ -65,7 +74,8 @@ export const getDraft = (id: string) =>
 export const getVersions = (id: string) =>
   get<{ versions: AgentVersion[] }>(`/agents/${encodeURIComponent(id)}/versions`);
 
-export const getProviders = () => get<{ providers: string[] }>("/providers");
+export const getProviders = () =>
+  get<{ providers: string[]; embeddingProviders: string[] }>("/providers");
 
 export const getRun = (id: string) => get<Run>(`/executions/${encodeURIComponent(id)}`);
 
@@ -88,8 +98,36 @@ export const getWorkflowRuns = (workflowId: string) =>
 export const getWorkflowRun = (id: string) =>
   get<WorkflowRun>(`/workflow-runs/${encodeURIComponent(id)}`);
 
+export const getConversations = () =>
+  get<{ conversations: ConversationSummary[] }>("/conversations?limit=100");
+
+export const getConversation = (id: string) =>
+  get<Conversation>(`/conversations/${encodeURIComponent(id)}`);
+
+export const getMemories = () => get<{ memories: Memory[] }>("/memories");
+
+export const getMemory = (id: string) => get<MemoryDetails>(`/memories/${encodeURIComponent(id)}`);
+
+export const getDatasets = () => get<{ datasets: DatasetSummary[] }>("/datasets");
+
+export const getDataset = (id: string) => get<Dataset>(`/datasets/${encodeURIComponent(id)}`);
+
+export const getEvaluationRuns = (datasetId: string) =>
+  get<{ runs: EvaluationRunSummary[] }>(
+    `/evaluation-runs?${new URLSearchParams({ datasetId, limit: "20" })}`,
+  );
+
+export const getEvaluationRun = (id: string) =>
+  get<EvaluationRun>(`/evaluation-runs/${encodeURIComponent(id)}`);
+
+export const getComparison = (id: string) =>
+  get<{ comparison: EvaluationComparison | null }>(
+    `/evaluation-runs/${encodeURIComponent(id)}/comparison`,
+  );
+
+/** Leaves out the runs of evaluations, which would hide the others. */
 export function getRuns(filter: { agentId?: string; status?: string; limit?: number } = {}) {
-  const query = new URLSearchParams();
+  const query = new URLSearchParams({ unattended: "false" });
   for (const [name, value] of Object.entries(filter)) {
     if (value !== undefined) query.set(name, String(value));
   }

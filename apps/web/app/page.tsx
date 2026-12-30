@@ -95,10 +95,10 @@ const built = [
   "Dashboard with user accounts",
   "Agent builder, playground and MCP servers",
   "Multi-agent workflows and human approval",
-];
-const planned = [
   "Conversations and semantic memory",
   "Evaluation datasets and regression tests",
+];
+const planned = [
   "Tracing, cost tracking and budgets",
   "Organizations and audit logs",
   "Docker, Kubernetes and Vercel deployment",
@@ -160,7 +160,7 @@ export default function HomePage() {
         <Section
           id="architecture"
           title="Where it is going"
-          intro="This is the planned architecture, not what you can run today. The runtime, worker, HTTP API, custom tools, storage and a first dashboard are built. The other parts are still to come."
+          intro="This is the planned architecture, not what you can run today. The runtime, worker, HTTP API, tools, memory, evaluation, storage and dashboard are built. The other parts are still to come."
         >
           <div className="overflow-x-auto rounded-xl border p-4 md:p-8">
             {[

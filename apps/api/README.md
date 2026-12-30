@@ -29,7 +29,7 @@ here. After changing that file, restart the API and the worker.
 | ------------------------------------ | ------------------------------------------------------- |
 | `GET /api/v1/agents`                 | The agents that can be started, with their tools        |
 | `GET /api/v1/agents/:id`             | One agent                                               |
-| `GET /api/v1/executions`             | Executions, newest first, without `output` and `metadata` |
+| `GET /api/v1/executions`             | Executions, newest first, without `output`, `metadata` and history |
 | `POST /api/v1/agents/:id/executions` | `202` with `executionId`, `status` and `streamUrl`      |
 | `GET /api/v1/executions/:id/events`  | The events, as server-sent events                       |
 | `POST /api/v1/executions/:id/cancel` | The execution, after cancelling it if it had not ended  |
@@ -83,6 +83,84 @@ A step starts when all steps that its prompt mentions, or that `after` lists, ar
 wait for each other run at the same time. The last step's answer is the result. If a step fails, the run
 fails.
 
+### Conversations
+
+| Request                                  | Result                                                         |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `GET`, `POST /api/v1/conversations`      | Lists them, or creates one from `{ "agentId": "..." }`         |
+| `GET`, `DELETE /api/v1/conversations/:id` | Reads it with its messages, or deletes it. Its executions stay |
+| `POST /api/v1/conversations/:id/messages` | `202` as for an execution. Send `{ "prompt": "..." }`         |
+
+Each answer is an execution, which is given the latest messages and answers, up to 60,000 characters.
+While the agent still answers, another message is refused with `conversation_busy`. The agent does not
+remember messages that got no answer, or its tool calls.
+
+### Memories
+
+| Request                                       | Result                                                    |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `GET`, `POST /api/v1/memories`                | Lists or creates memories                                 |
+| `GET`, `DELETE /api/v1/memories/:id`          | Reads one with its latest 100 texts, or deletes it        |
+| `POST /api/v1/memories/:id/entries`           | Adds a text: `{ "title": "...", "text": "..." }`          |
+| `DELETE /api/v1/memories/:id/entries/:entryId` | Deletes a text                                           |
+| `POST /api/v1/memories/:id/search`            | The passages closest in meaning to `{ "query": "..." }`   |
+
+```json
+{
+  "id": "faq",
+  "name": "Support answers",
+  "description": "Answers to common questions about orders and refunds",
+  "embedding": { "provider": "google", "modelId": "gemini-embedding-001" }
+}
+```
+
+The description tells agents when to search. Give an agent the tools `memory__faq__search` and
+`memory__faq__save`. Saving needs approval unless the agent allows it, because what is saved influences
+later runs. Texts are sent to the embedding model, which cannot be changed later. A search compares the
+query with every passage of the memory, which is exact, but slows down with hundreds of thousands of them.
+
+### Evaluations
+
+| Request                                      | Result                                                       |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `GET`, `POST /api/v1/datasets`               | Lists or creates datasets                                    |
+| `GET`, `PUT`, `DELETE /api/v1/datasets/:id`  | Reads, replaces or deletes one                               |
+| `POST /api/v1/datasets/:id/runs`             | Tests `{ "agentId": "...", "draft": false }`. `202` with `runId` |
+| `GET /api/v1/evaluation-runs`, `/:id`        | Runs, with the result of each check. Filter by `datasetId`   |
+| `GET /api/v1/evaluation-runs/:id/comparison` | What got worse or better. `?baseline=` names the other run   |
+| `POST /api/v1/evaluation-runs/:id/cancel`    | Cancels the run and its executions                           |
+
+```json
+{
+  "id": "support",
+  "name": "Support questions",
+  "judge": { "provider": "google", "modelId": "gemini-flash-latest" },
+  "cases": [
+    {
+      "id": "late-refund",
+      "input": { "prompt": "Where is my refund?" },
+      "checks": [
+        { "type": "contains", "value": "5 days" },
+        { "type": "calls_tool", "tool": "memory__faq__search" },
+        { "type": "judge", "criteria": "The answer is polite" }
+      ]
+    }
+  ]
+}
+```
+
+The other checks are `not_contains`, `equals` and `avoids_tool`. All checks of a case must pass.
+
+- **Tools really run.** Only those that need approval do not, because nobody is there to give it. The
+  call is refused, but `calls_tool` still counts it. So set tools with side effects to `ask`.
+- **Comparisons** use the last run of the same agent that was no draft and gave a result for every case.
+  Once a regression is in such a run, later ones no longer report it. `--min` still does.
+- **Five executions** run at a time. If the provider's rate limit is lower, as on free plans, some cases
+  can end with an error.
+
+`pnpm evaluate <dataset> <agent>` does all of this from a terminal or CI, and `--help` lists its options.
+It exits with 1 if a case got worse or fewer than `--min` percent pass, and with 2 if it could not test.
+
 ### Accounts and MCP servers
 
 Only admins can use `/users`, `/invites`, `/api-keys` and `/mcp-servers`. `/auth/sign-in`, `/auth/join`
@@ -95,14 +173,16 @@ admin updates them, so a server cannot change them unnoticed.
 
 ### Executions
 
-Lists of agents never include their instructions. The list of executions accepts `agentId`, `status` and
-`limit`, which is 50 by default and at most 100.
+Lists of agents never include their instructions. The list of executions accepts `agentId`, `status`,
+`limit`, which is 50 by default and at most 100, and `unattended=false`, which leaves out evaluations.
 
 Start an execution with this body, of at most 1 MiB. `metadata` is optional, and is stored with it.
 
 ```json
 { "input": { "prompt": "What is 17.5% of 2340?" }, "metadata": { "user": "42" } }
 ```
+
+`input.history` can hold what was said before: a list of `{ "role": "user" or "assistant", "text": "..." }`.
 
 Errors look like this:
 

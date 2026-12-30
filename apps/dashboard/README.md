@@ -27,7 +27,7 @@ sends no email, so they pass the links on themselves, also when somebody forgot 
 
 | Role   | May                                                                                  |
 | ------ | ------------------------------------------------------------------------------------ |
-| Member | Build and run agents and workflows, decide about tool calls, and **see every run**   |
+| Member | Build, run and test agents and workflows, edit memories, decide about tool calls, and **see every run and conversation** |
 | Admin  | Also manage users, API keys and MCP servers                                          |
 
 On the server, `pnpm user reset <email>` prints a link for a new password, in case no admin can sign in.

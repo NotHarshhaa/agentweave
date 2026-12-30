@@ -22,8 +22,14 @@ import { ownAccountRoutes, signInRoutes, teamRoutes } from "./account-routes.js"
 import type { AccountOptions } from "./account-routes.js";
 import { ApiError, BASE, bearerToken, fail, readBody, readQuery } from "./http.js";
 import type { Caller, Env } from "./http.js";
+import { conversationRoutes } from "./conversation-routes.js";
+import type { ConversationOptions } from "./conversation-routes.js";
+import { datasetRoutes, evaluationRunRoutes } from "./evaluation-routes.js";
+import type { EvaluationOptions } from "./evaluation-routes.js";
 import { mcpRoutes } from "./mcp-routes.js";
 import type { McpOptions } from "./mcp-routes.js";
+import { memoryRoutes } from "./memory-routes.js";
+import type { MemoryOptions } from "./memory-routes.js";
 import { workflowRoutes, workflowRunRoutes } from "./workflow-routes.js";
 import type { WorkflowOptions } from "./workflow-routes.js";
 
@@ -39,9 +45,12 @@ export interface ApiOptions {
   /** All tools that agents can use. */
   tools: ToolSource;
   mcp: McpOptions;
+  memory: MemoryOptions;
+  conversations: ConversationOptions["conversations"];
+  evaluations: EvaluationOptions;
   workflows: WorkflowOptions;
   store: ExecutionStore;
-  runtime: Pick<DurableRuntime, "start" | "cancel" | "decide">;
+  runtime: Pick<DurableRuntime, "cancel" | "check" | "decide" | "launch" | "start">;
   /** Says whose key it is, or returns null if it is not valid. */
   verifyKey: (key: string) => Promise<Caller | null>;
   accounts: AccountOptions;
@@ -54,6 +63,8 @@ export interface ApiOptions {
 const listSchema = z.strictObject({
   agentId: z.string().optional(),
   status: executionStatusSchema.optional(),
+  /** Without evaluations, or only those. */
+  unattended: z.stringbool({ truthy: ["true"], falsy: ["false"] }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(DEFAULT_EXECUTION_LIMIT),
 });
 const approvalListSchema = z.strictObject({
@@ -73,6 +84,9 @@ export function createApp({
   providers,
   tools,
   mcp,
+  memory,
+  conversations,
+  evaluations,
   workflows,
   store,
   runtime,
@@ -129,20 +143,25 @@ export function createApp({
     });
   });
 
-  app.get(`${BASE}/providers`, (c) => c.json({ providers }));
+  app.get(`${BASE}/providers`, (c) => c.json({ providers, embeddingProviders: memory.providers }));
 
   const catalog = new AgentCatalog(agents, managedAgents);
   app.route(`${BASE}/agents`, agentRoutes({ catalog, tools, providers, runtime }));
 
   app.route(`${BASE}/workflows`, workflowRoutes(workflows, catalog));
   app.route(`${BASE}/workflow-runs`, workflowRunRoutes(workflows));
+  app.route(`${BASE}/conversations`, conversationRoutes({ conversations, runtime, catalog }));
+  app.route(`${BASE}/memories`, memoryRoutes(memory));
+  app.route(`${BASE}/datasets`, datasetRoutes(evaluations, catalog));
+  app.route(`${BASE}/evaluation-runs`, evaluationRunRoutes(evaluations));
 
   app.get(`${BASE}/executions`, async (c) => {
-    const { agentId, status, limit } = readQuery(c, listSchema);
+    const { agentId, status, unattended, limit } = readQuery(c, listSchema);
     const executions = await store.listExecutions({
       limit,
       ...(agentId !== undefined && { agentId }),
       ...(status !== undefined && { status }),
+      ...(unattended !== undefined && { unattended }),
     });
     return c.json({ executions: executions.map(presentSummary) });
   });
@@ -239,10 +258,10 @@ export function createApp({
   return app;
 }
 
-/** For lists: leaves out the output and metadata, which can be large. */
+/** For lists: leaves out what can be large. */
 function presentSummary(execution: ExecutionRecord) {
-  const { output: _output, metadata: _metadata, ...summary } = present(execution);
-  return summary;
+  const { output: _output, metadata: _metadata, input, ...summary } = present(execution);
+  return { ...summary, input: { prompt: input.prompt } };
 }
 
 /** Leaves out the agent's definition, because its instructions may not be meant for callers. */

@@ -82,6 +82,12 @@ export class DurableRuntime implements AgentRuntime {
       metadata: request.metadata ?? {},
       durable: true,
     });
+    await this.launch(id);
+    return id;
+  }
+
+  /** Hands over a durable execution that is already recorded. `start` does both. */
+  async launch(id: string): Promise<void> {
     try {
       await this.#startRun(id);
     } catch (error) {
@@ -92,7 +98,6 @@ export class DurableRuntime implements AgentRuntime {
       });
       throw error;
     }
-    return id;
   }
 
   async execute(request: AgentExecutionRequest): Promise<ExecutionRecord> {

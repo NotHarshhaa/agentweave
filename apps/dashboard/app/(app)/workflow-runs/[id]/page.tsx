@@ -4,7 +4,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { FailedPage } from "@/components/failed-page";
 import { PageBody, PageHeader } from "@/components/page";
 import { TimeAgo } from "@/components/time-ago";
-import { WorkflowCancel } from "@/components/workflow-cancel";
+import { StopButton } from "@/components/stop-button";
 import { WorkflowSteps } from "@/components/workflow-steps";
 import { MessageResponse } from "@agentweave/ui/components/ai-elements/message";
 import { Alert, AlertDescription, AlertTitle } from "@agentweave/ui/components/alert";
@@ -22,7 +22,7 @@ export default async function WorkflowRunPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader title={definition.name}>
-        {status === "running" && <WorkflowCancel runId={id} />}
+        {status === "running" && <StopButton path={`/workflow-runs/${id}`} />}
       </PageHeader>
       <PageBody>
         {status === "running" && <AutoRefresh everyMs={1500} />}

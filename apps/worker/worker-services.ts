@@ -1,8 +1,9 @@
-import type { DurableSteps, WorkflowRuntime } from "@agentweave/agent-runtime";
+import type { DurableSteps } from "@agentweave/agent-runtime";
 
 export interface WorkerServices {
   steps: DurableSteps;
-  workflows: WorkflowRuntime;
+  /** Starts what comes next if the execution belongs to a workflow or an evaluation. */
+  advanceAfter: (executionId: string) => Promise<void>;
 }
 
 // The Workflow SDK bundles the workflow file separately from the server, so a module-level variable

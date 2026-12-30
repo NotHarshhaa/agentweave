@@ -1,0 +1,30 @@
+{
+  "name": "@agentweave/memory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Texts that agents can search by meaning, and add to",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@agentweave/agent-core": "workspace:*",
+    "@agentweave/tool-registry": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@agentweave/database": "workspace:*"
+  }
+}

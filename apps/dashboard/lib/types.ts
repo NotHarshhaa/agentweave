@@ -1,12 +1,17 @@
 import type {
   AgentDefinition,
   ApprovalStatus,
+  Dataset as DatasetDefinition,
+  EvaluationCaseResult,
+  EvaluationCounts,
+  EvaluationRunStatus,
   ExecutionError,
   ExecutionInput,
   ExecutionLimits,
   ExecutionOutput,
   ExecutionStatus,
   JsonValue,
+  MemoryInput,
   ModelReference,
   TokenUsage,
   ToolPermission,
@@ -80,6 +85,71 @@ export interface WorkflowRun {
   createdAt: string;
   completedAt: string | null;
   steps: WorkflowRunStepRecord[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  agentId: string;
+  title: string;
+  createdBy: string;
+  updatedAt: string;
+}
+
+export interface ConversationTurn {
+  executionId: string;
+  prompt: string;
+  status: ExecutionStatus;
+  output: string | null;
+  error: ExecutionError | null;
+}
+
+export interface Conversation extends ConversationSummary {
+  turns: ConversationTurn[];
+}
+
+export interface Memory extends MemoryInput {
+  entryCount: number;
+}
+
+export interface MemoryDetails extends Memory {
+  entries: {
+    id: string;
+    title: string;
+    text: string;
+    createdBy: string;
+    executionId: string | null;
+    createdAt: string;
+  }[];
+}
+
+export interface DatasetSummary {
+  id: string;
+  name: string;
+  description?: string;
+  caseCount: number;
+}
+
+export interface Dataset {
+  id: string;
+  definition: DatasetDefinition;
+}
+
+export interface EvaluationRunSummary {
+  id: string;
+  datasetId: string;
+  agentId: string;
+  /** Null for a draft and for agents defined in code. */
+  agentVersion: number | null;
+  draft: boolean;
+  status: EvaluationRunStatus;
+  counts: EvaluationCounts;
+  startedBy: string;
+  createdAt: string;
+}
+
+export interface EvaluationRun extends EvaluationRunSummary {
+  dataset: DatasetDefinition;
+  cases: EvaluationCaseResult[];
 }
 
 export interface Me {

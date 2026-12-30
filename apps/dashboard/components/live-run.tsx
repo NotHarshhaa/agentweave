@@ -8,6 +8,7 @@ import type { RunView } from "@agentweave/ui/run/run-view";
 interface LiveRunProps {
   prompt: string;
   run: RunView;
+  before?: ReactNode;
   progress?: ReactNode;
   children?: ReactNode;
 }

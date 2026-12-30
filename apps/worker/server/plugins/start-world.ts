@@ -1,13 +1,22 @@
-import { DurableSteps, startReconciler, WorkflowRuntime } from "@agentweave/agent-runtime";
+import {
+  DurableSteps,
+  EvaluationRuntime,
+  startReconciler,
+  WorkflowRuntime,
+} from "@agentweave/agent-runtime";
 import type { RunQueue } from "@agentweave/agent-runtime";
 import { workflowQueue } from "@agentweave/agent-runtime/workflow";
 import {
   connectDatabase,
+  EvaluationRunStore,
   McpServerStore,
+  MemoryStore,
   PostgresExecutionStore,
   WorkflowRunStore,
 } from "@agentweave/database";
 import { ToolCatalog } from "@agentweave/mcp";
+import { MemoryLibrary, MemoryTools } from "@agentweave/memory";
+import { createEmbedder } from "@agentweave/providers";
 import { providers, tools as registry } from "@agentweave/registries";
 import { definePlugin } from "nitro";
 import { getWorld } from "workflow/runtime";
@@ -20,7 +29,10 @@ import { setWorkerServices } from "../../worker-services";
 export default definePlugin(() => {
   const { db } = connectDatabase(process.env.DATABASE_URL!);
   const store = new PostgresExecutionStore(db);
-  const tools = new ToolCatalog({ registry, servers: new McpServerStore(db) });
+  const tools = new MemoryTools({
+    library: new MemoryLibrary({ store: new MemoryStore(db), embed: createEmbedder(providers) }),
+    others: new ToolCatalog({ registry, servers: new McpServerStore(db) }),
+  });
   const queue = (async () => workflowQueue(await getWorld()))();
   // Reported below, where the worker stops.
   queue.catch(() => {});
@@ -28,12 +40,18 @@ export default definePlugin(() => {
     startRun: async (id) => (await queue).startRun(id),
     wakeRun: async (id) => (await queue).wakeRun(id),
   };
-  const workflows = new WorkflowRuntime({
-    runs: new WorkflowRunStore(db),
-    queue: lazyQueue,
-    onError: (error) => console.error("Could not start or wake a step of a workflow.", error),
+  const onError = (error: unknown) =>
+    console.error("Could not go on with a workflow or an evaluation.", error);
+  const groups = [
+    new WorkflowRuntime({ runs: new WorkflowRunStore(db), queue: lazyQueue, onError }),
+    new EvaluationRuntime({ runs: new EvaluationRunStore(db), queue: lazyQueue, onError }),
+  ];
+  setWorkerServices({
+    steps: new DurableSteps({ store, providers, tools }),
+    advanceAfter: async (executionId) => {
+      for (const group of groups) await group.advanceAfter(executionId);
+    },
   });
-  setWorkerServices({ steps: new DurableSteps({ store, providers, tools }), workflows });
 
   void (async () => {
     const world = await getWorld();
@@ -41,7 +59,9 @@ export default definePlugin(() => {
     startReconciler({
       store,
       queue: await queue,
-      advanceWorkflows: () => workflows.advanceAll(),
+      advanceGroups: async () => {
+        for (const group of groups) await group.advanceAll();
+      },
       intervalMs: Number(process.env.AGENTWEAVE_RECONCILE_SECONDS) * 1000,
       onError: (error) => console.error("Could not reconcile an execution.", error),
     });

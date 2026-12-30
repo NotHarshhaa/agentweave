@@ -58,7 +58,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows and user accounts are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows, memory, evaluation and user accounts are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 
@@ -117,7 +117,7 @@ AgentWeave is designed around a modular architecture with a clear separation bet
 
 ### Planned Architecture
 
-> This diagram shows the target design, not what you can run today. So far, the dashboard, HTTP API, agent runtime, worker, multi-agent workflows, custom and MCP tools, model providers and PostgreSQL storage are built. Semantic memory, OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
+> This diagram shows the target design, not what you can run today. So far, the dashboard, HTTP API, agent runtime, worker, multi-agent workflows, semantic memory, evaluation, custom and MCP tools, model providers and PostgreSQL storage are built. OpenTelemetry and object storage are among the parts still to come. See the [roadmap](#roadmap).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
@@ -253,9 +253,24 @@ pnpm user invite admin    # Prints a link with which you create your account
 - **Approvals:** a tool can run freely, wait for a person, or be off limits. A waiting run survives restarts.
 - **MCP servers:** add one by its address, and give its tools to your agents. They need approval unless the agent says otherwise.
 - **Workflows:** pass the answers of some agents on to others. Steps that do not depend on each other run at the same time.
+- **Conversations:** talk to an agent that remembers what was said before.
+- **Memories:** keep texts that agents find by meaning, with pgvector. Agents can add to them if you approve.
+- **Datasets:** test an agent with many questions before you publish a change, and see what got better or worse.
 - **Team:** invite people as members or admins.
 
 See the [dashboard's README](apps/dashboard).
+
+---
+
+### Regression tests in CI
+
+Create a dataset in the dashboard. Then let CI test an agent with it:
+
+```bash
+pnpm evaluate <dataset> <agent> --min 90
+```
+
+The command fails if a case that passed before does not pass now, or if fewer than 90% pass. It needs the worker, the API, and a key in `AGENTWEAVE_API_KEY`. See the [API's README](apps/api#evaluations).
 
 ---
 
@@ -282,9 +297,10 @@ The example uses Gemini unless you change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_
 | [`providers`](packages/providers) | Model provider registry |
 | [`tool-registry`](packages/tool-registry) | Typed custom tools and a built-in calculator |
 | [`mcp`](packages/mcp) | Reads and calls the tools of MCP servers |
-| [`database`](packages/database) | PostgreSQL schema, migrations, and the stores for executions, agents, workflows and users |
+| [`memory`](packages/memory) | Splits texts, finds them by meaning, and gives agents tools for both |
+| [`database`](packages/database) | PostgreSQL schema, migrations, and the stores for executions, agents, workflows, conversations, memories, evaluations and users |
 | [`registries`](packages/registries) | The agents, tools and providers of your deployment, shared by the API and the worker |
-| [`api`](apps/api) | HTTP API: agents, workflows, executions, approvals and accounts |
+| [`api`](apps/api) | HTTP API: agents, workflows, conversations, memories, evaluations, approvals and accounts |
 | [`dashboard`](apps/dashboard) | Web dashboard, built with Next.js, shadcn/ui and AI Elements |
 | [`web`](apps/web) | Public website, with a demo that replays recorded runs |
 | [`ui`](packages/ui) | Interface components shared by the dashboard and the website |
@@ -299,7 +315,7 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 - [x] **Foundation:** agent schemas, runtime, model providers, custom tools, execution history
 - [x] **Agent engineering:** HTTP API, API keys, dashboard, user accounts, agent builder and playground, MCP servers, tool permissions
 - [x] **Orchestration:** background workers, durable execution, multi-agent workflows, human approval
-- [ ] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
+- [x] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
 - [ ] **Observability and governance:** tracing, cost tracking, organizations and projects, audit logs, budgets
 - [ ] **Deployment:** Docker, Kubernetes and Vercel
 

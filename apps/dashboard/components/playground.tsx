@@ -4,8 +4,8 @@ import { FlaskConicalIcon, PlayIcon, SquareIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LiveRun } from "@/components/live-run";
+import { PromptForm } from "@/components/prompt-form";
 import { Button } from "@agentweave/ui/components/button";
-import { Textarea } from "@agentweave/ui/components/textarea";
 import { cancelRun } from "@/lib/run-actions";
 import { isActive } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
@@ -19,11 +19,7 @@ interface PlaygroundProps {
 /** Tries out an agent beside its editor. */
 export function Playground({ start }: PlaygroundProps) {
   const { busy, act } = useAction();
-  const [prompt, setPrompt] = useState("");
   const [current, setCurrent] = useState<{ id: string; prompt: string } | null>(null);
-
-  const submit = () =>
-    void act(async () => setCurrent({ id: await start(prompt.trim()), prompt: prompt.trim() }));
 
   return (
     <section
@@ -42,30 +38,20 @@ export function Playground({ start }: PlaygroundProps) {
           </p>
         )}
       </div>
-      <form
-        className="flex items-end gap-2 border-t p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <Textarea
-          aria-label="Test prompt"
-          placeholder="What should the agent do?"
-          className="max-h-40 min-h-10 resize-none"
-          rows={1}
-          value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (!busy && prompt.trim()) submit();
-          }}
-        />
-        <Button type="submit" disabled={busy || !prompt.trim()}>
-          <PlayIcon /> Run
-        </Button>
-      </form>
+      <PromptForm
+        label="Test prompt"
+        placeholder="What should the agent do?"
+        button={
+          <>
+            <PlayIcon /> Run
+          </>
+        }
+        disabled={busy}
+        // Keeps the prompt, to try it again after a change to the agent.
+        onSubmit={(prompt) =>
+          act(async () => setCurrent({ id: await start(prompt), prompt })).then(() => false)
+        }
+      />
     </section>
   );
 }
