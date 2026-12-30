@@ -19,6 +19,18 @@ draws on a small canvas, on which every pixel becomes a dot. The crash and workf
 simulations, not recordings, and the page says so. Their rules are in `lib/crash-simulation.ts` and
 `lib/workflow-patterns.ts`.
 
+## Images of the repository's README
+
+`scripts/readme-images.mjs` draws the banners and the architecture in [`assets`](../../assets), in the
+look of this website. Change the script instead of the images, then run it with a folder that has the
+[Inter](https://github.com/rsms/inter/releases) fonts it names:
+
+```bash
+node scripts/readme-images.mjs <folder>
+```
+
+It stops if the connections in the architecture differ from those of the map on the website.
+
 ## Recordings
 
 The demo shows the files in `recordings`, which are the stored events of real runs. To add one, run an
