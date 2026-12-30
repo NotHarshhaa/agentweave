@@ -5,6 +5,7 @@ import { ArchitectureMap } from "@/components/architecture-map";
 import { CapabilityExplorer } from "@/components/capability-explorer";
 import { Command } from "@/components/command";
 import { CrashLab } from "@/components/crash-lab";
+import { DashboardTour } from "@/components/dashboard-tour";
 import { Demo } from "@/components/demo";
 import { DotIcon } from "@/components/dot-icon";
 import type { DotIconName } from "@/components/dot-icon";
@@ -182,6 +183,14 @@ export default function HomePage() {
           intro="These are real runs with Google Gemini, shown with the same components as the dashboard. Open a tool call to see what went in and out."
         >
           <Demo />
+        </Section>
+
+        <Section
+          id="dashboard"
+          title="See the dashboard"
+          intro="This is what you get when you run it. The shop, its people and all numbers in these screenshots are made up."
+        >
+          <DashboardTour />
         </Section>
 
         <Section

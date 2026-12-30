@@ -35,7 +35,7 @@ export function RunsTable({ runs, agentNames, empty = "No runs yet." }: RunsTabl
         <TableHeader>
           <TableRow>
             <TableHead className="pl-4">Prompt</TableHead>
-            <TableHead className="w-32">Status</TableHead>
+            <TableHead className="w-36">Status</TableHead>
             <TableHead className="hidden w-36 md:table-cell">Agent</TableHead>
             <TableHead className="hidden w-24 text-right @3xl:table-cell">Duration</TableHead>
             <TableHead className="hidden w-24 text-right @3xl:table-cell">Tokens</TableHead>

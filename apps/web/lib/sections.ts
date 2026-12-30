@@ -1,10 +1,19 @@
-export const sections = [
+export interface PageSection {
+  id: string;
+  label: string;
+  text: string;
+  /** Only in the menu of small screens, because the bar has no room for all of them. */
+  menuOnly?: boolean;
+}
+
+export const sections: PageSection[] = [
   { id: "ai-sdk", label: "AI SDK", text: "What AgentWeave is built on" },
   { id: "demo", label: "Demo", text: "Real runs, step by step" },
+  { id: "dashboard", label: "Dashboard", text: "Every page, in pictures" },
   { id: "crash", label: "Crash test", text: "Kill a worker and see what happens" },
   { id: "workflows", label: "Workflows", text: "Agents that work together" },
   { id: "capabilities", label: "Capabilities", text: "What is built, and what is planned" },
-  { id: "features", label: "Features", text: "What works today" },
+  { id: "features", label: "Features", text: "What works today", menuOnly: true },
   { id: "architecture", label: "Architecture", text: "A map of the platform" },
   { id: "quick-start", label: "Quick start", text: "Run it on your machine" },
 ];

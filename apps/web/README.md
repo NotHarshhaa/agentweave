@@ -31,6 +31,19 @@ node scripts/readme-images.mjs <folder>
 
 It stops if the connections in the architecture differ from those of the map on the website.
 
+## Screenshots of the dashboard
+
+They are in `public/screenshots`, and the repository's README shows them too. `lib/screenshots.ts` has
+their texts. After a change to the dashboard, take them again from the root of the repository:
+
+```bash
+npx turbo run build --filter=@agentweave/api --filter=@agentweave/dashboard
+node apps/dashboard/scripts/screenshots.mjs
+```
+
+This needs Google Chrome, but no database, keys or models: `apps/api/scripts/demo.mjs` invents a shop
+in a database in memory.
+
 ## Recordings
 
 The demo shows the files in `recordings`, which are the stored events of real runs. To add one, run an
