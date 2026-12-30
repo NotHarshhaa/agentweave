@@ -26,6 +26,8 @@ import type { RunView, StepView, ToolCallView } from "./run-view";
 interface RunTranscriptProps {
   prompt: string;
   run: RunView;
+  /** What was said earlier in the conversation. */
+  before?: ReactNode;
   /** Replaces the usual progress message, for example while the run is still loading. */
   progress?: ReactNode;
   children?: ReactNode;
@@ -37,6 +39,7 @@ interface RunTranscriptProps {
 export function RunTranscript({
   prompt,
   run,
+  before,
   progress,
   children,
   renderApproval,
@@ -45,6 +48,7 @@ export function RunTranscript({
   return (
     <Conversation>
       <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-8 md:px-6">
+        {before}
         <Message from="user">
           <MessageContent className="whitespace-pre-wrap break-words">{prompt}</MessageContent>
         </Message>

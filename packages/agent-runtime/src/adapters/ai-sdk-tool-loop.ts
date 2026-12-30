@@ -9,6 +9,7 @@ import type {
   AgentDefinition,
   ExecutionError,
   ExecutionEventDraft,
+  ExecutionInput,
   ExecutionRecord,
   ExecutionStore,
 } from "@agentweave/agent-core";
@@ -57,7 +58,7 @@ interface Run {
   agent: AgentDefinition;
   model: LanguageModel;
   tools: ToolSet;
-  prompt: string;
+  input: ExecutionInput;
   log: EventLog;
   controller: AbortController;
 }
@@ -118,7 +119,7 @@ export class ToolLoopRuntime implements AgentRuntime {
       agent,
       model,
       tools,
-      prompt: input.prompt,
+      input,
       log,
       controller,
     };
@@ -185,7 +186,7 @@ async function runToolLoop({
   agent,
   model,
   tools,
-  prompt,
+  input,
   log,
   controller,
 }: Run): Promise<TerminalEvent> {
@@ -198,7 +199,13 @@ async function runToolLoop({
     // The AI SDK logs errors to the console by default. Here they are recorded as events.
     onError: () => {},
   });
-  const { stream } = await loop.stream({ prompt, abortSignal: controller.signal });
+  const { stream } = await loop.stream({
+    messages: [
+      ...(input.history ?? []).map(({ role, text: content }) => ({ role, content })),
+      { role: "user", content: input.prompt },
+    ],
+    abortSignal: controller.signal,
+  });
 
   let step = 0;
   let text = "";

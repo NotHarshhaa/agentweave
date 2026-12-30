@@ -1,10 +1,14 @@
-import { DurableRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
+import { DurableRuntime, EvaluationRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
 import { connectWorkflow } from "@agentweave/agent-runtime/workflow";
 import {
   ApiKeyStore,
   connectDatabase,
+  ConversationStore,
+  DatasetStore,
+  EvaluationRunStore,
   ManagedAgentStore,
   McpServerStore,
+  MemoryStore,
   PostgresExecutionStore,
   SESSION_PREFIX,
   UserStore,
@@ -12,6 +16,8 @@ import {
   WorkflowStore,
 } from "@agentweave/database";
 import { readMcpTools, ToolCatalog } from "@agentweave/mcp";
+import { MemoryLibrary, MemoryTools } from "@agentweave/memory";
+import { createEmbedder } from "@agentweave/providers";
 import { agents, providers, tools as registry } from "@agentweave/registries";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
@@ -33,7 +39,13 @@ const store = new PostgresExecutionStore(database.db);
 const keys = new ApiKeyStore(database.db);
 const users = new UserStore(database.db);
 const mcpServers = new McpServerStore(database.db);
-const tools = new ToolCatalog({ registry, servers: mcpServers });
+const memories = new MemoryStore(database.db);
+const library = new MemoryLibrary({ store: memories, embed: createEmbedder(providers) });
+const tools = new MemoryTools({
+  library,
+  others: new ToolCatalog({ registry, servers: mcpServers }),
+});
+const evaluationRuns = new EvaluationRunStore(database.db);
 const workflowRuns = new WorkflowRunStore(database.db);
 const runtime = new DurableRuntime({
   store,
@@ -48,6 +60,17 @@ const app = createApp({
   agents,
   managedAgents: new ManagedAgentStore(database.db),
   providers: providers.list(),
+  memory: { store: memories, library, providers: providers.listEmbedding() },
+  conversations: new ConversationStore(database.db),
+  evaluations: {
+    datasets: new DatasetStore(database.db),
+    runs: evaluationRuns,
+    runtime: new EvaluationRuntime({
+      runs: evaluationRuns,
+      queue,
+      check: (agent) => runtime.check(agent),
+    }),
+  },
   tools,
   mcp: { store: mcpServers, readTools: readMcpTools },
   store,

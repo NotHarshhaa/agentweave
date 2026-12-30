@@ -47,10 +47,10 @@ async function finish(executionId: string, outcome: TerminalEventDraft) {
   await retryLater(() => getWorkerServices().steps.finish(executionId, outcome));
 }
 
-/** Starts what comes next if the execution was a step of a workflow. */
+/** Starts what comes next in the workflow or evaluation that the execution belongs to, if any. */
 async function advanceWorkflow(executionId: string) {
   "use step";
-  await retryLater(() => getWorkerServices().workflows.advanceAfter(executionId));
+  await retryLater(() => getWorkerServices().advanceAfter(executionId));
 }
 
 // DurableSteps limits interruptions itself. These retries are for when the database is away, and

@@ -1,17 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { defineAgent, InMemoryExecutionStore } from "@agentweave/agent-core";
 import type { ExecutionEvent, ExecutionStore, McpToolRecord } from "@agentweave/agent-core";
-import { DurableRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
+import { DurableRuntime, EvaluationRuntime, WorkflowRuntime } from "@agentweave/agent-runtime";
 import {
   ApiKeyStore,
+  ConversationStore,
+  DatasetStore,
+  EvaluationRunStore,
   ManagedAgentStore,
   McpServerStore,
+  MemoryStore,
   PostgresExecutionStore,
   UserStore,
   WorkflowRunStore,
   WorkflowStore,
 } from "@agentweave/database";
 import { openPglite } from "@agentweave/database/testing";
+import { MemoryLibrary } from "@agentweave/memory";
 import { createDefaultProviderRegistry } from "@agentweave/providers";
 import { calculatorTool, ToolRegistry } from "@agentweave/tool-registry";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -47,7 +52,7 @@ beforeAll(async () => {
 afterAll(() => database.close());
 afterEach(async () => {
   await database.db.execute(
-    "truncate agents, api_keys, users, invites, mcp_servers, workflows, workflow_runs cascade",
+    "truncate agents, api_keys, users, invites, mcp_servers, workflows, workflow_runs, conversations, memories, datasets, evaluation_runs cascade",
   );
 });
 
@@ -73,7 +78,27 @@ function setup(options: Partial<ApiOptions> = {}) {
       check: (definition) => runtime.check(definition),
     }),
   };
+  const memories = new MemoryStore(database.db);
+  const embed = vi.fn(async (_model: unknown, texts: string[]) => texts.map(() => [1, 0]));
+  const memory = {
+    store: memories,
+    library: new MemoryLibrary({ store: memories, embed }),
+    providers: providers.listEmbedding(),
+  };
+  const evaluationRuns = new EvaluationRunStore(database.db);
+  const evaluations = {
+    datasets: new DatasetStore(database.db),
+    runs: evaluationRuns,
+    runtime: new EvaluationRuntime({
+      runs: evaluationRuns,
+      queue: { startRun, wakeRun },
+      check: (definition) => runtime.check(definition),
+    }),
+  };
   const app = createApp({
+    memory,
+    conversations: new ConversationStore(database.db),
+    evaluations,
     agents: [agent],
     managedAgents: new ManagedAgentStore(database.db),
     providers: providers.list(),
@@ -114,6 +139,8 @@ function setup(options: Partial<ApiOptions> = {}) {
     store,
     accounts,
     workflows,
+    evaluations,
+    embed,
     readTools,
     startRun,
     wakeRun,
@@ -376,6 +403,8 @@ describe("checkAgents", () => {
     expect(() => check(agent)).not.toThrow();
     expect(() => check(agent, agent)).toThrow('Two agents have the id "assistant"');
     expect(() => check({ ...agent, tools: ["missing"] })).toThrow("missing");
+    // Those of memories and MCP servers can be added while the API runs.
+    expect(() => check({ ...agent, tools: ["memory__faq__search"] })).not.toThrow();
     expect(() => check({ ...agent, model: { provider: "nope", modelId: "x" } })).toThrow("nope");
   });
 });
@@ -924,5 +953,166 @@ describe("accounts", () => {
     // Guesses at the same time count as well.
     const many = Array.from({ length: 30 }, () => limiter.run("eve", wrong));
     expect((await Promise.all(many)).filter((result) => result === "limited")).toHaveLength(26);
+  });
+});
+
+describe("conversations", () => {
+  const onDatabase = () => setup({ store: new PostgresExecutionStore(database.db) });
+
+  it("answers messages one after another", async () => {
+    const { send, startRun, reply, complete, store } = onDatabase();
+    const created = await send("POST", "/conversations", { agentId: "assistant" });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const say = (prompt: string) => send("POST", `/conversations/${id}/messages`, { prompt });
+
+    const first = await say("I am Ada");
+    expect(first.status).toBe(202);
+    const { executionId, streamUrl } = (await first.json()) as Record<string, string>;
+    expect(startRun).toHaveBeenCalledExactlyOnceWith(executionId);
+    expect(streamUrl).toBe(`/api/v1/executions/${executionId}/events`);
+
+    const busy = await say("Hello?");
+    expect(busy.status).toBe(409);
+    expect((await errorOf(busy)).code).toBe("conversation_busy");
+
+    await reply(executionId!, "Hello Ada");
+    await complete(executionId!, "Hello Ada");
+    const second = (await (await say("Who am I?")).json()) as { executionId: string };
+    expect((await store.getExecution(second.executionId))?.input.history).toHaveLength(2);
+    // Lists stay small.
+    const { executions } = (await (await send("GET", "/executions")).json()) as {
+      executions: { input: unknown }[];
+    };
+    expect(executions[0]?.input).toEqual({ prompt: "Who am I?" });
+    expect(await (await send("GET", `/conversations/${id}`)).json()).toMatchObject({
+      title: "I am Ada",
+      createdBy: "Test key",
+      turns: [{ output: "Hello Ada" }, { status: "queued" }],
+    });
+    expect((await send("DELETE", `/conversations/${id}`)).status).toBe(204);
+    expect((await send("GET", `/conversations/${id}`)).status).toBe(404);
+  });
+
+  it("needs an agent that exists", async () => {
+    const { send } = onDatabase();
+    expect((await send("POST", "/conversations", { agentId: "nobody" })).status).toBe(404);
+    expect((await send("POST", "/conversations/x/messages", { prompt: "Hi" })).status).toBe(404);
+  });
+});
+
+describe("memories", () => {
+  const embedding = { provider: "google", modelId: "gemini-embedding-001" };
+  const faq = { id: "faq", name: "FAQ", description: "Answers", embedding };
+
+  it("keeps texts and finds them", async () => {
+    const { send, embed } = setup();
+    expect((await send("POST", "/memories", faq)).status).toBe(201);
+    expect((await errorOf(await send("POST", "/memories", faq))).code).toBe("id_taken");
+    const entry = { title: "Refunds", text: "They take 5 days." };
+    const saved = await send("POST", "/memories/faq/entries", entry);
+    expect(saved.status).toBe(201);
+    const { id } = (await saved.json()) as { id: string };
+    expect(embed).toHaveBeenCalledWith(embedding, ["Refunds\n\nThey take 5 days."], undefined);
+    expect(await (await send("GET", "/memories/faq")).json()).toMatchObject({
+      entryCount: 1,
+      entries: [{ ...entry, createdBy: "Test key", executionId: null }],
+    });
+    const found = await send("POST", "/memories/faq/search", { query: "refund" });
+    expect(await found.json()).toEqual({ matches: [{ entryId: id, ...entry, score: 1 }] });
+    expect((await send("DELETE", `/memories/faq/entries/${id}`)).status).toBe(204);
+    expect((await send("DELETE", `/memories/faq/entries/${id}`)).status).toBe(404);
+    expect((await send("DELETE", "/memories/faq")).status).toBe(204);
+  });
+
+  it("explains what is wrong with the embedding model", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { send, embed } = setup();
+    const anthropic = { ...faq, embedding: { provider: "anthropic", modelId: "x" } };
+    const unsupported = await send("POST", "/memories", anthropic);
+    expect(unsupported.status).toBe(400);
+    expect((await errorOf(unsupported)).message).toContain("google, openai");
+
+    await send("POST", "/memories", faq);
+    embed.mockRejectedValue(Object.assign(new Error("secret url"), { name: "AI_APICallError" }));
+    const failed = await send("POST", "/memories/faq/search", { query: "x" });
+    expect(failed.status).toBe(502);
+    expect(await failed.text()).not.toContain("secret url");
+  });
+});
+
+describe("evaluations", () => {
+  const dataset = {
+    id: "support",
+    name: "Support",
+    cases: [{ id: "sum", input: { prompt: "1+1" }, checks: [{ type: "contains", value: "2" }] }],
+  };
+
+  it("edits datasets", async () => {
+    const { send } = setup();
+    expect((await send("POST", "/datasets", dataset)).status).toBe(201);
+    expect((await errorOf(await send("POST", "/datasets", dataset))).code).toBe("id_taken");
+    expect((await send("PUT", "/datasets/support", { ...dataset, id: "other" })).status).toBe(400);
+    expect((await send("PUT", "/datasets/support", { ...dataset, name: "New" })).status).toBe(200);
+    expect(await (await send("GET", "/datasets")).json()).toMatchObject({
+      datasets: [{ id: "support", name: "New", caseCount: 1 }],
+    });
+    expect((await send("POST", "/datasets", { ...dataset, cases: [] })).status).toBe(400);
+    expect((await send("DELETE", "/datasets/support")).status).toBe(204);
+    expect((await send("GET", "/datasets/support")).status).toBe(404);
+  });
+
+  it("runs them, and finds regressions", async () => {
+    const store = new PostgresExecutionStore(database.db);
+    const { send, startRun, reply, complete, evaluations } = setup({ store });
+    await send("POST", "/datasets", dataset);
+    const evaluate = async (answer: string) => {
+      const response = await send("POST", "/datasets/support/runs", { agentId: "assistant" });
+      expect(response.status).toBe(202);
+      const { runId } = (await response.json()) as { runId: string };
+      const executionId = startRun.mock.lastCall![0];
+      await reply(executionId, answer);
+      await complete(executionId, answer);
+      await evaluations.runtime.advanceAfter(executionId);
+      return runId;
+    };
+    const first = await evaluate("It is 2.");
+    expect(await (await send("GET", `/evaluation-runs/${first}/comparison`)).json()).toEqual({
+      comparison: null,
+    });
+    const second = await evaluate("No idea");
+    expect(await (await send("GET", `/evaluation-runs/${second}`)).json()).toMatchObject({
+      status: "completed",
+      counts: { total: 1, passed: 0, failed: 1 },
+      cases: [{ id: "sum", status: "failed", output: "No idea" }],
+    });
+    const comparison = await send("GET", `/evaluation-runs/${second}/comparison`);
+    expect(await comparison.json()).toMatchObject({
+      comparison: { baselineId: first, regressed: 1, cases: [{ change: "regressed" }] },
+    });
+    expect((await send("GET", "/evaluation-runs?datasetId=support")).status).toBe(200);
+  });
+
+  it("cancels runs", async () => {
+    const store = new PostgresExecutionStore(database.db);
+    const { send, wakeRun } = setup({ store });
+    await send("POST", "/datasets", dataset);
+    const response = await send("POST", "/datasets/support/runs", { agentId: "assistant" });
+    const { runId } = (await response.json()) as { runId: string };
+    const cancelled = await send("POST", `/evaluation-runs/${runId}/cancel`);
+    expect(await cancelled.json()).toMatchObject({ status: "cancelled", counts: { error: 1 } });
+    expect(wakeRun).toHaveBeenCalledOnce();
+    expect((await send("POST", "/evaluation-runs/x/cancel")).status).toBe(404);
+  });
+
+  it("say what is missing", async () => {
+    const { send } = setup();
+    expect((await send("POST", "/datasets/x/runs", { agentId: "assistant" })).status).toBe(404);
+    const judge = { provider: "gone", modelId: "x" };
+    await send("POST", "/datasets", { ...dataset, judge });
+    expect((await send("POST", "/datasets/support/runs", { agentId: "nobody" })).status).toBe(404);
+    const unknown = await send("POST", "/datasets/support/runs", { agentId: "assistant" });
+    expect(unknown.status).toBe(409);
+    expect((await errorOf(unknown)).code).toBe("unknown_provider");
   });
 });

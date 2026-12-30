@@ -13,8 +13,8 @@ export interface RunQueue {
 export interface ReconcilerOptions {
   store: ExecutionStore;
   queue: RunQueue;
-  /** Moves on workflow runs. See `WorkflowRuntime.advanceAll`. */
-  advanceWorkflows?: () => Promise<void>;
+  /** Moves on workflows and evaluations. See `RunGroupRuntime.advanceAll`. */
+  advanceGroups?: () => Promise<void>;
   /** How often to look, and how long an execution must have been silent. Defaults to a minute. */
   intervalMs?: number;
   onError: (error: unknown) => void;
@@ -27,7 +27,7 @@ export interface ReconcilerOptions {
 export async function reconcile({
   store,
   queue,
-  advanceWorkflows,
+  advanceGroups,
   intervalMs = 60_000,
   onError,
 }: ReconcilerOptions): Promise<void> {
@@ -41,7 +41,7 @@ export async function reconcile({
     }
   }
   // Last, because one of the executions above may have been a step.
-  await advanceWorkflows?.();
+  await advanceGroups?.();
 }
 
 async function settle(

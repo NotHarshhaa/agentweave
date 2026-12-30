@@ -552,6 +552,28 @@ describe("tool permissions", () => {
     expect(invocation?.error?.code).toBe("tool_rejected");
   });
 
+  it("refuses the call at once if nobody is there to decide", async () => {
+    const execute = vi.fn();
+    const model = mockModel(toolCall("effect", {}), text(["OK"]));
+    const { runtime, store } = setup(model, new ToolRegistry().register(testTool(execute)));
+    const { id } = await store.createExecution({
+      id: randomUUID(),
+      agent: defineAgent({ ...agent, tools: ["effect"], permissions: { effect: "ask" } }),
+      input,
+      metadata: {},
+      durable: true,
+      unattended: true,
+    });
+    await runtime.launch(id);
+    await vi.waitFor(async () => {
+      expect((await store.getExecution(id))?.status).toBe("completed");
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(await store.listApprovals()).toEqual([]);
+    const [call] = await store.listToolInvocations(id);
+    expect(call).toMatchObject({ toolName: "effect", error: { code: "tool_rejected" } });
+  });
+
   it("does not ask about a call with the wrong input", async () => {
     const model = mockModel(toolCall("calculator", { expression: 1 }), text(["Sorry"]));
     const { runtime, store } = setup(model);
@@ -637,4 +659,23 @@ describe("tool permissions", () => {
     await reconcile({ store, queue, intervalMs: -1000, onError });
     expect(queue.wakeRun).toHaveBeenCalledExactlyOnceWith(id);
   });
+});
+
+it("reminds the model of what was said before", async () => {
+  const model = mockModel(text(["Ada"]));
+  const { runtime } = setup(model);
+  const history = [
+    { role: "user" as const, text: "I am Ada" },
+    { role: "assistant" as const, text: "Hello" },
+  ];
+  await runtime.execute({ agent, input: { prompt: "Who am I?", history } });
+  expect(
+    model.doStreamCalls[0]?.prompt
+      .filter(({ role }) => role !== "system")
+      .map(({ role, content }) => [role, (content as { text: string }[])[0]?.text]),
+  ).toEqual([
+    ["user", "I am Ada"],
+    ["assistant", "Hello"],
+    ["user", "Who am I?"],
+  ]);
 });

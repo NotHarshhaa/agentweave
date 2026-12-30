@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Conversations.** An agent can be sent several messages, and is reminded of what was said before.
+- **Semantic memory.** Memories hold texts that agents search by meaning, and can add to after approval. The new `packages/memory` provides the tools. Google, OpenAI, Vercel AI Gateway and OpenAI-compatible endpoints can embed the texts.
+- **Datasets and evaluation.** Datasets hold questions and checks: words in the answer, tools that must or must not be called, and criteria that another model judges. Results are compared with an earlier test. `pnpm evaluate` does this in CI.
 - **User accounts.** People sign in to the dashboard, as members or admins. They join with links from `pnpm user invite` or the Team page. The dashboard no longer uses `AGENTWEAVE_API_KEY`.
 - **Multi-agent workflows.** Workflows pass the answers of agents on to others, and run independent steps at the same time. A crashed worker does not stop them.
 - **Agent builder and playground.** Agents can be built in the dashboard or over HTTP. They have drafts, published versions and a playground.
@@ -18,8 +21,8 @@
 - **Attempts in the execution history.** `ExecutionStore` can record that interrupted work was started again, and refuses events from the process that was replaced.
 - **Cancelling stops the work.** A durable run that is cancelled, from any process, aborts its model call or its tool's `abortSignal` in about a second.
 - **Stuck runs are dealt with.** The worker starts executions whose application died before it could, and records `durable_run_lost` for those that the queue has lost.
-- Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have a new `durable` field.
-- PostgreSQL databases need `pnpm db:migrate`, which adds several tables and columns.
+- Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have the new fields `durable` and `unattended`, and `listExecutions` can filter by the latter.
+- PostgreSQL databases need `pnpm db:migrate`, which adds several tables and columns, and the extension [pgvector](https://github.com/pgvector/pgvector). The image in `docker-compose.yml` includes it. On your own server, install it first. The migration needs a user who may create extensions.
 
 ## 0.1.0 — Foundation (2026-12-29)
 

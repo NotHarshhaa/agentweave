@@ -1,5 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
-import { agentDefinitionSchema, executionInputSchema } from "@agentweave/agent-core";
+import {
+  agentDefinitionSchema,
+  executionInputSchema,
+  JUDGE_AGENT_ID,
+} from "@agentweave/agent-core";
 import type { AgentDefinition } from "@agentweave/agent-core";
 import type { DurableRuntime } from "@agentweave/agent-runtime";
 import { toolPermission } from "@agentweave/tool-registry";
@@ -50,7 +54,7 @@ export function agentRoutes({ catalog, tools, providers, runtime }: AgentRoutesO
   app.post("/", async (c) => {
     const definition = await readDefinition(c);
     const taken = new ApiError(409, "id_taken", `There is already an agent "${definition.id}".`);
-    if (catalog.isInCode(definition.id)) throw taken;
+    if (catalog.isInCode(definition.id) || definition.id === JUDGE_AGENT_ID) throw taken;
     const created = await catalog.managed.create(definition, c.get("caller").name);
     if (!created) throw taken;
     return c.json(created, 201);

@@ -2,6 +2,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import {
   createDefaultProviderRegistry,
+  EmbeddingUnsupportedError,
   ModelProviderRegistry,
   ProviderNotConfiguredError,
   UnknownProviderError,
@@ -16,6 +17,17 @@ describe("ModelProviderRegistry", () => {
     expect(registry.resolve({ provider: "custom", modelId: "m1" })).toMatchObject({
       modelId: "m1",
     });
+  });
+
+  it("says which providers have embedding models", () => {
+    const registry = createDefaultProviderRegistry({ GOOGLE_GENERATIVE_AI_API_KEY: "key" });
+    expect(registry.listEmbedding()).toEqual(["google", "openai", "gateway", "openai-compatible"]);
+    const resolve = (provider: string) => () =>
+      registry.resolveEmbedding({ provider, modelId: "m1" });
+    expect(resolve("google")()).toMatchObject({ modelId: "m1" });
+    expect(resolve("anthropic")).toThrow(EmbeddingUnsupportedError);
+    expect(resolve("openai")).toThrow(ProviderNotConfiguredError);
+    expect(resolve("nope")).toThrow(UnknownProviderError);
   });
 
   it("names the registered providers when one is unknown", () => {

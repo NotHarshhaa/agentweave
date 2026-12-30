@@ -35,11 +35,15 @@ export interface NewExecution {
   metadata: Record<string, JsonValue>;
   /** Defaults to false. */
   durable?: boolean;
+  /** Refuses tool calls that need approval instead of waiting for a person. Defaults to false. */
+  unattended?: boolean;
 }
 
 export interface ExecutionFilter {
   agentId?: string;
   status?: ExecutionStatus;
+  /** Whether it is part of an evaluation or another run that nobody attends. */
+  unattended?: boolean;
   /** Defaults to 50. */
   limit?: number;
 }

@@ -9,13 +9,15 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "start": "node --env-file-if-exists=../../.env dist/server.js"
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "evaluate": "node --env-file-if-exists=../../.env dist/evaluate-cli.js"
   },
   "dependencies": {
     "@agentweave/agent-core": "workspace:*",
     "@agentweave/agent-runtime": "workspace:*",
     "@agentweave/database": "workspace:*",
     "@agentweave/mcp": "workspace:*",
+    "@agentweave/memory": "workspace:*",
     "@agentweave/providers": "workspace:*",
     "@agentweave/registries": "workspace:*",
     "@agentweave/tool-registry": "workspace:*",

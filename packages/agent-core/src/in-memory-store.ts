@@ -46,6 +46,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
       input,
       metadata,
       durable = false,
+      unattended = false,
     } = structuredClone(execution);
     const versions = this.#versions.get(agent.id) ?? [];
     if (agentVersion !== undefined) {
@@ -68,6 +69,7 @@ export class InMemoryExecutionStore implements ExecutionStore {
       error: null,
       metadata,
       durable,
+      unattended,
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       lastSequence: 0,
       currentStep: null,
@@ -186,7 +188,8 @@ export class InMemoryExecutionStore implements ExecutionStore {
       .filter(
         (record) =>
           (filter.agentId === undefined || record.agentId === filter.agentId) &&
-          (filter.status === undefined || record.status === filter.status),
+          (filter.status === undefined || record.status === filter.status) &&
+          (filter.unattended === undefined || record.unattended === filter.unattended),
       )
       .reverse()
       .slice(0, filter.limit ?? DEFAULT_EXECUTION_LIMIT);

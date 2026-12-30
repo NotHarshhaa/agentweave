@@ -24,9 +24,13 @@ import { startRun } from "@/lib/run-actions";
 interface ComposerProps {
   agents: { id: string; name: string }[];
   suggestions?: string[];
+  /** Starts something else than a run, and returns the address of its page. */
+  start?: (agentId: string, text: string) => Promise<string>;
 }
 
-/** Starts one of the agents, then opens the new run. */
+const openRun = async (agentId: string, text: string) => `/runs/${await startRun(agentId, text)}`;
+
+/** Starts one of the agents, then opens the page on which it answers. */
 export function Composer(props: ComposerProps) {
   return (
     <PromptInputProvider>
@@ -35,7 +39,7 @@ export function Composer(props: ComposerProps) {
   );
 }
 
-function ComposerForm({ agents, suggestions = [] }: ComposerProps) {
+function ComposerForm({ agents, suggestions = [], start = openRun }: ComposerProps) {
   const router = useRouter();
   const { textInput } = usePromptInputController();
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
@@ -45,7 +49,7 @@ function ComposerForm({ agents, suggestions = [] }: ComposerProps) {
     if (starting) return;
     setStarting(true);
     try {
-      router.push(`/runs/${await startRun(agentId, text)}`);
+      router.push(await start(agentId, text));
     } catch (error) {
       setStarting(false);
       toast.error(error instanceof Error ? error.message : "The run could not be started.");

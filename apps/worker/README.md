@@ -1,6 +1,6 @@
 # Worker
 
-Runs durable agent executions and workflows. If it is killed, a restarted or second worker continues them from the
+Runs durable agent executions, workflows and evaluations. If it is killed, a restarted or second worker continues them from the
 last saved step.
 
 ```bash

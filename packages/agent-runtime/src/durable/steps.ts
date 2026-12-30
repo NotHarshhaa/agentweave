@@ -75,7 +75,7 @@ export class DurableSteps implements DurableLoopSteps {
   async load(executionId: string): Promise<DurablePlan | null> {
     const { status, input, agent } = await this.#execution(executionId);
     if (isTerminalStatus(status)) return null;
-    return { prompt: input.prompt, ...agent.execution };
+    return { ...input, ...agent.execution };
   }
 
   async callModel(
@@ -84,12 +84,12 @@ export class DurableSteps implements DurableLoopSteps {
     messages: ModelMessage[],
     remainingMs: number,
   ): Promise<ModelStepResult> {
-    const { agent } = await this.#execution(executionId);
+    const { agent, unattended } = await this.#execution(executionId);
     return endedAsResult(async () => {
       const start = await this.#store.startAttempt(executionId, { type: "model", step });
       if (start.status === "finished") throw new Error("A model call has no recorded outcome.");
       if (start.attempt.number > MAX_ATTEMPTS) return tooManyInterruptions("model call");
-      return this.#streamReply(start.attempt, agent, messages, remainingMs);
+      return this.#streamReply(start.attempt, agent, unattended, messages, remainingMs);
     });
   }
 
@@ -114,7 +114,7 @@ export class DurableSteps implements DurableLoopSteps {
     call: DurableToolCall,
     remainingMs: number,
   ): Promise<ToolStepResult> {
-    const { agent } = await this.#execution(executionId);
+    const { agent, unattended } = await this.#execution(executionId);
     return endedAsResult(async () => {
       const start = await this.#store.startAttempt(executionId, {
         type: "tool",
@@ -170,6 +170,12 @@ export class DurableSteps implements DurableLoopSteps {
         if (permission === "deny") {
           return await fail("tool_denied", `The agent may not use ${call.toolName}.`);
         }
+        if (permission === "ask" && unattended) {
+          return await fail(
+            "tool_rejected",
+            "This call needs a person's approval, but nobody is there to decide, so it was not made.",
+          );
+        }
         if (permission === "ask") {
           const approvals = await this.#store.listApprovals({ executionId, limit: 10_000 });
           const approval = approvals.find(
@@ -224,6 +230,7 @@ export class DurableSteps implements DurableLoopSteps {
   async #streamReply(
     attempt: Attempt,
     agent: AgentDefinition,
+    unattended: boolean,
     messages: ModelMessage[],
     remainingMs: number,
   ): Promise<ModelStepResult> {
@@ -265,6 +272,7 @@ export class DurableSteps implements DurableLoopSteps {
           // Nobody should have to decide about a call that cannot be made anyway.
           const needsApproval =
             tool !== undefined &&
+            !unattended &&
             toolPermission(agent, tool) === "ask" &&
             (await tool.inputSchema.safeParseAsync(input)).success;
           toolCalls.push({ toolCallId, toolName, input, ...(needsApproval && { needsApproval }) });

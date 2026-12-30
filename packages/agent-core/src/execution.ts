@@ -13,8 +13,15 @@ export const executionStatusSchema = z.enum([
   "cancelled",
 ]);
 
+export const historyMessageSchema = z.strictObject({
+  role: z.enum(["user", "assistant"]),
+  text: z.string().min(1),
+});
+
 export const executionInputSchema = z.strictObject({
   prompt: z.string().min(1),
+  /** What was said before the prompt, oldest first. */
+  history: z.array(historyMessageSchema).max(200).optional(),
 });
 
 export const tokenUsageSchema = z.object({
@@ -120,6 +127,7 @@ export const executionEventSchema = z
   .and(executionEventDraftSchema);
 
 export type ExecutionStatus = z.output<typeof executionStatusSchema>;
+export type HistoryMessage = z.output<typeof historyMessageSchema>;
 export type ExecutionInput = z.output<typeof executionInputSchema>;
 export type ExecutionOutput = z.output<typeof executionOutputSchema>;
 export type ExecutionError = z.output<typeof executionErrorSchema>;
@@ -142,6 +150,8 @@ export interface ExecutionRecord {
   metadata: Record<string, JsonValue>;
   /** Whether a worker runs it, so that it can be resumed. Otherwise it ends with its process. */
   durable: boolean;
+  /** Nobody is there to approve tool calls, so those that need approval are refused. */
+  unattended: boolean;
   usage: TokenUsage;
   /** Sequence of the last recorded event, or 0 when there are none. */
   lastSequence: number;

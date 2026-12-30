@@ -61,6 +61,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     input,
     metadata,
     durable = false,
+    unattended = false,
   }: NewExecution): Promise<ExecutionRecord> {
     return this.#db.transaction(async (tx) => {
       const version =
@@ -76,6 +77,7 @@ export class PostgresExecutionStore implements ExecutionStore {
           input: storable(input),
           metadata: storable(metadata),
           durable,
+          unattended,
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
         })
         .returning();
@@ -219,6 +221,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   async listExecutions({
     agentId,
     status,
+    unattended,
     limit = DEFAULT_EXECUTION_LIMIT,
   }: ExecutionFilter = {}): Promise<ExecutionRecord[]> {
     const rows = await selectExecutions(this.#db)
@@ -226,6 +229,7 @@ export class PostgresExecutionStore implements ExecutionStore {
         and(
           agentId === undefined ? undefined : eq(agentVersions.agentId, agentId),
           status === undefined ? undefined : eq(executions.status, status),
+          unattended === undefined ? undefined : eq(executions.unattended, unattended),
         ),
       )
       .orderBy(desc(executions.createdAt))

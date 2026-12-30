@@ -25,14 +25,29 @@ export function createDefaultProviderRegistry(
     return value;
   };
 
+  const openAICompatible = () => {
+    const apiKey = env.OPENAI_COMPATIBLE_API_KEY;
+    return createOpenAICompatible({
+      name: "openai-compatible",
+      baseURL: required("OPENAI_COMPATIBLE_BASE_URL"),
+      // Without this, streamed responses carry no token usage.
+      includeUsage: true,
+      ...(apiKey ? { apiKey } : {}),
+    });
+  };
+
   return new ModelProviderRegistry()
     .register("google", {
       languageModel: (modelId) =>
         createGoogle({ apiKey: required("GOOGLE_GENERATIVE_AI_API_KEY") }).languageModel(modelId),
+      embeddingModel: (modelId) =>
+        createGoogle({ apiKey: required("GOOGLE_GENERATIVE_AI_API_KEY") }).embeddingModel(modelId),
     })
     .register("openai", {
       languageModel: (modelId) =>
         createOpenAI({ apiKey: required("OPENAI_API_KEY") }).languageModel(modelId),
+      embeddingModel: (modelId) =>
+        createOpenAI({ apiKey: required("OPENAI_API_KEY") }).embeddingModel(modelId),
     })
     .register("anthropic", {
       languageModel: (modelId) =>
@@ -41,17 +56,11 @@ export function createDefaultProviderRegistry(
     .register("gateway", {
       languageModel: (modelId) =>
         createGateway({ apiKey: required("AI_GATEWAY_API_KEY") }).languageModel(modelId),
+      embeddingModel: (modelId) =>
+        createGateway({ apiKey: required("AI_GATEWAY_API_KEY") }).embeddingModel(modelId),
     })
     .register("openai-compatible", {
-      languageModel: (modelId) => {
-        const apiKey = env.OPENAI_COMPATIBLE_API_KEY;
-        return createOpenAICompatible({
-          name: "openai-compatible",
-          baseURL: required("OPENAI_COMPATIBLE_BASE_URL"),
-          // Without this, streamed responses carry no token usage.
-          includeUsage: true,
-          ...(apiKey ? { apiKey } : {}),
-        }).languageModel(modelId);
-      },
+      languageModel: (modelId) => openAICompatible().languageModel(modelId),
+      embeddingModel: (modelId) => openAICompatible().embeddingModel(modelId),
     });
 }

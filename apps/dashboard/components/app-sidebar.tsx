@@ -3,7 +3,10 @@
 import {
   ActivityIcon,
   BotIcon,
+  ClipboardCheckIcon,
   KeyRoundIcon,
+  LibraryIcon,
+  MessagesSquareIcon,
   MoonIcon,
   PlugIcon,
   ShieldCheckIcon,
@@ -33,8 +36,11 @@ import {
 
 const links = [
   { href: "/", label: "New run", icon: SparklesIcon },
+  { href: "/conversations", label: "Conversations", icon: MessagesSquareIcon },
   { href: "/agents", label: "Agents", icon: BotIcon },
   { href: "/workflows", label: "Workflows", icon: WorkflowIcon },
+  { href: "/memories", label: "Memories", icon: LibraryIcon },
+  { href: "/datasets", label: "Datasets", icon: ClipboardCheckIcon },
   { href: "/runs", label: "Runs", icon: ActivityIcon },
   { href: "/approvals", label: "Approvals", icon: ShieldCheckIcon },
 ];

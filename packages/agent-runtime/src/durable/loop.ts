@@ -1,4 +1,9 @@
-import type { ExecutionError, JsonValue, TerminalEventDraft } from "@agentweave/agent-core";
+import type {
+  ExecutionError,
+  HistoryMessage,
+  JsonValue,
+  TerminalEventDraft,
+} from "@agentweave/agent-core";
 import type { ModelMessage } from "ai";
 
 // This file runs inside the Workflow SDK's sandbox, where Node.js modules are missing. It may only
@@ -19,6 +24,7 @@ export interface DurableToolCall {
 
 export interface DurablePlan {
   prompt: string;
+  history?: HistoryMessage[] | undefined;
   maxSteps: number;
   timeoutMs: number;
 }
@@ -112,7 +118,10 @@ async function run(
 ): Promise<TerminalEventDraft | null> {
   const plan = await steps.load(executionId);
   if (!plan) return null;
-  const messages: ModelMessage[] = [{ role: "user", content: plan.prompt }];
+  const messages: ModelMessage[] = [
+    ...(plan.history ?? []).map(({ role, text }) => ({ role, content: text })),
+    { role: "user", content: plan.prompt },
+  ];
   // Only working time counts. A run may be down for longer than its whole time limit.
   let remainingMs = plan.timeoutMs;
 
