@@ -18,6 +18,7 @@ import {
   tour,
 } from "@/lib/architecture";
 import type { Box, Part } from "@/lib/architecture";
+import { useAutoplay } from "@/lib/use-autoplay";
 import { useTicker } from "@/lib/use-ticker";
 
 const STOP_MS = 2600;
@@ -27,7 +28,7 @@ export function ArchitectureMap() {
   const map = useRef<HTMLDivElement>(null);
   const boxes = useBoxes(map);
   const [selected, setSelected] = useState(tour[0]!);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useAutoplay();
   const elapsed = useRef(0);
 
   useTicker(map, playing, (ms) => {

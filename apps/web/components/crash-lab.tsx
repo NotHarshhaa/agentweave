@@ -2,10 +2,11 @@
 
 import { Button } from "@agentweave/ui/components/button";
 import { cn } from "@agentweave/ui/lib/utils";
-import { CheckIcon, RotateCcwIcon, SkullIcon } from "lucide-react";
+import { CheckIcon, PlayIcon, RotateCcwIcon, SkullIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { advance, kill, newRun, otherWorker, steps } from "@/lib/crash-simulation";
 import type { CrashRun, Worker } from "@/lib/crash-simulation";
+import { useAutoplay } from "@/lib/use-autoplay";
 import { useTicker } from "@/lib/use-ticker";
 
 const COLUMNS = 6;
@@ -29,18 +30,25 @@ function describe({ status, step, worker, crashes }: CrashRun): string {
 export function CrashLab() {
   const frame = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState(newRun);
-  useTicker(frame, run.status !== "done", (ms) => setRun((before) => advance(before, ms)));
+  const [playing, setPlaying] = useAutoplay();
+  useTicker(frame, playing && run.status !== "done", (ms) =>
+    setRun((before) => advance(before, ms)),
+  );
 
   return (
     <div ref={frame} className="border">
       <div className="grid gap-px border-b bg-border sm:grid-cols-[1fr_1fr_auto]">
         {(["A", "B"] as const).map((worker) => (
-          <WorkerTile key={worker} worker={worker} run={run} />
+          <WorkerTile key={worker} worker={worker} run={run} playing={playing} />
         ))}
         <div className="flex items-stretch bg-background">
           {run.status === "done" ? (
             <Button className="h-full min-h-16 w-full px-8" onClick={() => setRun(newRun)}>
               <RotateCcwIcon /> Run again
+            </Button>
+          ) : !playing ? (
+            <Button className="h-full min-h-16 w-full px-8" onClick={() => setPlaying(true)}>
+              <PlayIcon /> Start the run
             </Button>
           ) : (
             <Button
@@ -56,7 +64,7 @@ export function CrashLab() {
       <ol className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 lg:grid-cols-6">
         {steps.map((label, index) => {
           const saved = index < run.step;
-          const now = index === run.step && run.status === "running";
+          const now = playing && index === run.step && run.status === "running";
           const lost = index === run.step && run.status === "down";
           const filled = saved ? DOTS : now ? Math.floor(run.progress * DOTS) : 0;
           return (
@@ -101,16 +109,16 @@ export function CrashLab() {
         })}
       </ol>
       <p role="status" className="border-t px-4 py-4 text-sm">
-        {describe(run)}
+        {playing ? describe(run) : "Start the run, then kill the worker while it is busy."}
       </p>
     </div>
   );
 }
 
-function WorkerTile({ worker, run }: { worker: Worker; run: CrashRun }) {
+function WorkerTile({ worker, run, playing }: { worker: Worker; run: CrashRun; playing: boolean }) {
   const current = run.worker === worker;
   const down = current && run.status === "down";
-  const active = current && run.status === "running";
+  const active = playing && current && run.status === "running";
   const next = run.status === "down" && otherWorker(run.worker) === worker;
   return (
     <div

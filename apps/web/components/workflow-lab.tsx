@@ -2,8 +2,9 @@
 
 import { Button } from "@agentweave/ui/components/button";
 import { cn } from "@agentweave/ui/lib/utils";
-import { CheckIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { CheckIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { useAutoplay } from "@/lib/use-autoplay";
 import { useTicker } from "@/lib/use-ticker";
 import { patterns, schedule, statusAt, TRAVEL_MS } from "@/lib/workflow-patterns";
 import type { Decision, Pattern, PatternNode } from "@/lib/workflow-patterns";
@@ -49,6 +50,7 @@ export function WorkflowLab() {
 function Stage({ pattern }: { pattern: Pattern }) {
   const frame = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(0);
+  const [playing, setPlaying] = useAutoplay();
   const [decision, setDecision] = useState<Decision | null>(null);
   const times = schedule(pattern, decision);
   const done = pattern.nodes.every(({ id }) => now >= times.get(id)!.end);
@@ -56,7 +58,7 @@ function Stage({ pattern }: { pattern: Pattern }) {
     ({ id, person }) => person && statusAt(times.get(id)!, now) === "active",
   );
   // Nothing moves while a person decides, just like in a real run.
-  useTicker(frame, !done && !waiting, (ms) => setNow((before) => before + ms));
+  useTicker(frame, playing && !done && !waiting, (ms) => setNow((before) => before + ms));
   const decide = (approved: boolean) => setDecision({ approved, at: now });
 
   return (
@@ -140,6 +142,10 @@ function Stage({ pattern }: { pattern: Pattern }) {
               <XIcon /> Reject
             </Button>
           </div>
+        ) : !playing ? (
+          <Button onClick={() => setPlaying(true)}>
+            <PlayIcon /> Play
+          </Button>
         ) : (
           <Button
             variant="outline"
