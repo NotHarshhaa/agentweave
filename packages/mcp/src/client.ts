@@ -73,7 +73,7 @@ async function withClient<T>(
     ...(tokenVariable && { authProvider: { token: token(url, tokenVariable, env) } }),
   });
   const client = new Client(
-    { name: "agentweave", version: "0.2.0" },
+    { name: "agentweave", version: "0.3.0" },
     { versionNegotiation: { mode: "auto" } },
   );
   try {
