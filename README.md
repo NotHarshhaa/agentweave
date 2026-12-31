@@ -75,7 +75,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.1.0 is the foundation: the runtime and its storage. The HTTP API, the dashboard, multi-agent workflows, memory, evaluation, user accounts, cost tracking and tracing are new. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.2.0 is the first version with the HTTP API, the dashboard, multi-agent workflows, memory, evaluation, user accounts, cost tracking and tracing. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 
@@ -86,7 +86,16 @@ AgentWeave aims to become a unified platform where developers can:
 
 ## Getting started
 
-You need Node.js 22.12 or later, pnpm 12, Docker (or your own PostgreSQL server), and an API key for a model provider.
+AgentWeave runs on your own computer or server, from a clone of this repository. There is nothing to sign up for, and there are no npm packages or Docker images yet.
+
+You need:
+
+- [Node.js](https://nodejs.org) 22.12 or later
+- [pnpm](https://pnpm.io/installation) 12
+- [Docker](https://docs.docker.com/get-started/get-docker/), which runs the database, or your own PostgreSQL server with [pgvector](https://github.com/pgvector/pgvector)
+- An API key for a [model provider](#model-providers), such as Google Gemini, or a local model
+
+### 1. Install
 
 ```bash
 git clone https://github.com/NotHarshhaa/agentweave.git
@@ -95,7 +104,9 @@ pnpm install
 cp .env.example .env
 ```
 
-Set your provider's API key in `.env`, then start PostgreSQL and run the [example agent](examples/simple-agent):
+Open `.env` and enter your provider's API key. For Google Gemini, that is `GOOGLE_GENERATIVE_AI_API_KEY`. For another provider, also change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_MODEL`.
+
+### 2. Create the database and test your key
 
 ```bash
 docker compose up -d
@@ -103,14 +114,47 @@ pnpm db:migrate
 pnpm example "What is 17.5% of 2340?"
 ```
 
-List past executions, or show every event of one:
+The last command runs an [example agent](examples/simple-agent) in your terminal. If it answers, your key works. `pnpm example:history` lists past runs.
+
+### 3. Start the platform
+
+Run each of these in its own terminal, and leave them running. The first start takes a few minutes, because it builds the apps.
 
 ```bash
-pnpm example:history
-pnpm example:history <execution-id>
+pnpm worker       # Runs the agents
+pnpm api          # The HTTP API, on http://localhost:3000
+pnpm dashboard    # The dashboard, on http://localhost:3001
 ```
 
-To try the example without a database, leave `DATABASE_URL` empty. Its history is then lost when it exits.
+Then create your account, in a fourth terminal:
+
+```bash
+pnpm user invite admin
+```
+
+Open the link it prints and choose a password. Now you can run the built-in assistant, or build your own agent on the Agents page.
+
+### What to use when
+
+| You want to | Use | Needs |
+|---|---|---|
+| Build and run agents in the browser | The [dashboard](#dashboard) | Steps 1 to 3 |
+| Start agents from your own application, in any language | The [HTTP API](#http-api) | Steps 1 to 3, without the dashboard |
+| Try an agent in the terminal | `pnpm example "..."` | Steps 1 and 2 |
+| Write agents and tools in TypeScript | The [packages](#packages), inside your clone | Step 1 |
+
+### Updating
+
+Stop the worker, the API and the dashboard, and back up your database. Then:
+
+```bash
+git pull
+pnpm install
+docker compose up -d
+pnpm db:migrate
+```
+
+Compare your `.env` with `.env.example` for new settings, and start the three processes again. The [changelog](CHANGELOG.md) says what changed.
 
 ---
 

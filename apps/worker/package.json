@@ -1,6 +1,6 @@
 {
   "name": "@agentweave/worker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Runs durable agent executions, and resumes them after a crash",
   "license": "MIT",

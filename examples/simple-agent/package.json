@@ -1,6 +1,6 @@
 {
   "name": "@agentweave/example-simple-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Runs an agent with two tools and stores its execution history",
   "license": "MIT",

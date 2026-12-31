@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Platform (2026-12-31)
+
+AgentWeave is now a platform you can run: a dashboard, an HTTP API and a worker, with accounts, workflows, memory, evaluation and cost tracking. To set it up, follow [Getting started](README.md#getting-started). To update from 0.1.0, follow [Updating](README.md#updating).
 
 - **New look.** The dashboard and the website are black, white and grey, with sharp edges and larger type. States differ by icon and shape instead of color. The sidebar of the dashboard can be dragged to any width. The website has interactive sections about the core capabilities, the Vercel AI SDK, crash recovery, workflows and the architecture. Building either app now downloads the Inter font. The README has new banners in the same look. The README and the website show screenshots of the dashboard.
 - **Organizations and projects.** Every agent, workflow, run, conversation, memory and dataset belongs to a project, which only the members of its organization can use. What exists moves to the project `default`. The HTTP API picks the project with the header `X-AgentWeave-Project`.
@@ -29,6 +31,13 @@
 - **Stuck runs are dealt with.** The worker starts executions whose application died before it could, and records `durable_run_lost` for those that the queue has lost.
 - Custom `ExecutionStore` implementations need these new methods: `startAttempt`, `appendToAttempt`, `finishExecution`, `listStalledExecutions`, `requestApprovals`, `decideApproval`, `getApproval` and `listApprovals`. Execution records have the new fields `durable`, `unattended`, `projectId` and `cost`, and `listExecutions` can filter by the latter.
 - PostgreSQL databases need `pnpm db:migrate`, which adds several tables and columns, and the extension [pgvector](https://github.com/pgvector/pgvector). The image in `docker-compose.yml` includes it. On your own server, install it first. The migration needs a user who may create extensions.
+
+### Known limits
+
+- There are no npm packages or Docker images yet. You run AgentWeave from a clone of the repository.
+- The API, the worker and the dashboard are separate processes, and listen only on your own computer by default. Put a proxy that adds HTTPS in front of them to share them.
+- Runs of `ToolLoopRuntime` still stop with the process that started them. Use `DurableRuntime`, the HTTP API or the dashboard for runs that survive a crash.
+- Prompts, tool inputs and tool outputs are stored as plain text.
 
 ## 0.1.0 — Foundation (2026-12-29)
 
