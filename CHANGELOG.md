@@ -35,7 +35,7 @@ AgentWeave is now a platform you can run: a dashboard, an HTTP API and a worker,
 ### Known limits
 
 - There are no npm packages or Docker images yet. You run AgentWeave from a clone of the repository.
-- The API, the worker and the dashboard are separate processes, and listen only on your own computer by default. Put a proxy that adds HTTPS in front of them to share them.
+- The API, the worker and the dashboard are separate processes, and listen only on your own computer by default. To share the API or the dashboard, put a proxy that adds HTTPS in front. Never expose the worker, which has no access control.
 - Runs of `ToolLoopRuntime` still stop with the process that started them. Use `DurableRuntime`, the HTTP API or the dashboard for runs that survive a crash.
 - Prompts, tool inputs and tool outputs are stored as plain text.
 
