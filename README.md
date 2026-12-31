@@ -1,11 +1,4 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="AgentWeave: build and run AI agents in TypeScript" width="100%">
-  </picture>
-</p>
-
-<p align="center">
   <img src="assets/logo.svg" alt="AgentWeave logo" width="96" height="96">
 </p>
 
@@ -26,7 +19,12 @@
   <img src="https://img.shields.io/badge/Status-Under%20Development-black?style=flat-square&labelColor=black" alt="Under Development" />
 </p>
 
----
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" alt="AgentWeave: build and run AI agents in TypeScript" width="100%">
+  </picture>
+</p>
 
 ## Overview
 
