@@ -1,0 +1,3 @@
+#!/bin/sh
+# In a container, this does what `pnpm api-key` does in a clone.
+exec node /app/packages/database/dist/cli/api-key.js "$@"

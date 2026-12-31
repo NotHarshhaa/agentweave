@@ -86,39 +86,70 @@ AgentWeave aims to become a unified platform where developers can:
 
 ## Getting started
 
-AgentWeave runs on your own computer or server, from a clone of this repository. There is nothing to sign up for, and there are no npm packages or Docker images yet.
+AgentWeave runs on your own computer or server. There is nothing to sign up for. There are no npm packages or published Docker images yet, so Docker builds it from a clone of this repository.
 
 You need:
 
-- [Node.js](https://nodejs.org) 22.12 or later
-- [pnpm](https://pnpm.io/installation) 12
-- [Docker](https://docs.docker.com/get-started/get-docker/), which runs the database, or your own PostgreSQL server with [pgvector](https://github.com/pgvector/pgvector)
+- [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose, which Docker Desktop includes
+- [Git](https://git-scm.com/downloads), to get the code
 - An API key for a [model provider](#model-providers), such as Google Gemini, or a local model
 
-### 1. Install
+To change AgentWeave's code or write agents in TypeScript, [run it from source](#run-it-from-source) instead.
+
+### 1. Get the code
 
 ```bash
 git clone https://github.com/NotHarshhaa/agentweave.git
 cd agentweave
-pnpm install
 cp .env.example .env
 ```
 
 Open `.env` and enter your provider's API key. For Google Gemini, that is `GOOGLE_GENERATIVE_AI_API_KEY`. For another provider, also change `AGENTWEAVE_PROVIDER` and `AGENTWEAVE_MODEL`.
 
-### 2. Create the database and test your key
+### 2. Start the platform
 
 ```bash
-docker compose up -d
+docker compose --profile platform up -d
+```
+
+The first start takes several minutes, because it builds the apps. This starts the database, creates its tables, and then starts the worker, the [HTTP API](#http-api) and the dashboard.
+
+### 3. Create your account
+
+```bash
+docker compose exec api user invite admin
+```
+
+Open the link it prints and choose a password. Now you can run the built-in assistant, or build your own agent on the Agents page. The dashboard is on http://localhost:3001.
+
+### Good to know
+
+| To | Run |
+|---|---|
+| See what is running | `docker compose --profile platform ps -a` |
+| Read the logs | `docker compose --profile platform logs -f` |
+| Use a changed `.env`, or start again after a reboot | `docker compose --profile platform up -d` |
+| Stop everything, and keep your data | `docker compose --profile platform down` |
+| Create a key for the HTTP API | `docker compose exec api api-key create "My website"` |
+
+- **Without `--profile platform`,** `docker compose up -d` starts only the database.
+- **Inside a container, `localhost` is the container itself.** To reach a server on your computer, such as Ollama or an OpenTelemetry collector, write `host.docker.internal` instead, for example `OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:11434/v1`. On Linux, that server must also listen on an address that containers can reach, not only on `127.0.0.1`.
+- **Only your own computer can open the dashboard and the API.** To share them, put a proxy that adds HTTPS in front, as the [dashboard's README](apps/dashboard#security) says. Never publish the port of the worker, which has no access control.
+
+### Run it from source
+
+You need [Node.js](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation) 12, and Docker for the database, or your own PostgreSQL server with [pgvector](https://github.com/pgvector/pgvector). Stop the platform in Docker first if it is running, because both use the same ports. After [step 1](#1-get-the-code):
+
+```bash
+pnpm install
+docker compose up -d      # Only the database
 pnpm db:migrate
 pnpm example "What is 17.5% of 2340?"
 ```
 
 The last command runs an [example agent](examples/simple-agent) in your terminal. If it answers, your key works. `pnpm example:history` lists past runs.
 
-### 3. Start the platform
-
-Run each of these in its own terminal, and leave them running. The first start takes a few minutes, because it builds the apps.
+Then run each of these in its own terminal, and leave them running:
 
 ```bash
 pnpm worker       # Runs the agents
@@ -126,26 +157,27 @@ pnpm api          # The HTTP API, on http://localhost:3000
 pnpm dashboard    # The dashboard, on http://localhost:3001
 ```
 
-Then create your account, in a fourth terminal:
-
-```bash
-pnpm user invite admin
-```
-
-Open the link it prints and choose a password. Now you can run the built-in assistant, or build your own agent on the Agents page.
+Create your account with `pnpm user invite admin`, in a fourth terminal.
 
 ### What to use when
 
 | You want to | Use | Needs |
 |---|---|---|
 | Build and run agents in the browser | The [dashboard](#dashboard) | Steps 1 to 3 |
-| Start agents from your own application, in any language | The [HTTP API](#http-api) | Steps 1 to 3, without the dashboard |
-| Try an agent in the terminal | `pnpm example "..."` | Steps 1 and 2 |
-| Write agents and tools in TypeScript | The [packages](#packages), inside your clone | Step 1 |
+| Start agents from your own application, in any language | The [HTTP API](#http-api) | Steps 1 to 3 |
+| Try an agent in the terminal | `pnpm example "..."` | [Source](#run-it-from-source) |
+| Write agents and tools in TypeScript | The [packages](#packages), inside your clone | [Source](#run-it-from-source) |
 
 ### Updating
 
-Stop the worker, the API and the dashboard, and back up your database. Then:
+Back up your database first. With Docker:
+
+```bash
+git pull
+docker compose --profile platform up -d --build
+```
+
+From source, stop the worker, the API and the dashboard, then:
 
 ```bash
 git pull
@@ -154,7 +186,7 @@ docker compose up -d
 pnpm db:migrate
 ```
 
-Compare your `.env` with `.env.example` for new settings, and start the three processes again. The [changelog](CHANGELOG.md) says what changed.
+Compare your `.env` with `.env.example` for new settings. From source, start the three processes again. The [changelog](CHANGELOG.md) says what changed.
 
 ---
 
@@ -295,7 +327,7 @@ const id = await runtime.start({ agent, input: { prompt: "..." } }); // Returns 
 
 ### HTTP API
 
-Any application can start an agent over HTTP, stream its events and cancel it. Start the worker first, because it creates the queue's tables:
+Any application can start an agent over HTTP, stream its events and cancel it. If you [started the platform with Docker](#2-start-the-platform), it is running, and `docker compose exec api api-key create "My website"` prints a key. From source, start the worker first, because it creates the queue's tables:
 
 ```bash
 pnpm db:migrate
@@ -323,7 +355,7 @@ Build agents in the dashboard, or add them in code in [`packages/registries`](pa
 
 ### Dashboard
 
-Build agents and workflows, watch their steps and tool calls live, and approve what they want to do. With the worker and the API running:
+Build agents and workflows, watch their steps and tool calls live, and approve what they want to do. With Docker, it is already on http://localhost:3001. From source, with the worker and the API running:
 
 ```bash
 pnpm dashboard            # On http://localhost:3001
@@ -555,7 +587,7 @@ An admin enters what your models cost on the Model prices page, because prices c
 To send the traces of finished runs to an OpenTelemetry collector, Jaeger or a similar service, set its address in `.env` and restart the worker:
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318    # With Docker: http://host.docker.internal:4318
 ```
 
 Traces have names, times, token counts and error messages, but no prompts, answers or tool inputs. See the [worker's README](apps/worker#traces).
@@ -623,7 +655,7 @@ Only `providers` and `agent-runtime` may import the AI SDK, which a lint rule en
 - [x] **Orchestration:** background workers, durable execution, multi-agent workflows, human approval
 - [x] **Memory and evaluation:** conversations, semantic memory, datasets, regression tests
 - [x] **Observability and governance:** tracing, cost tracking, organizations and projects, audit logs, budgets
-- [ ] **Deployment:** Docker, Kubernetes and Vercel
+- [ ] **Deployment:** Docker Compose works, Kubernetes and Vercel are still to come
 
 ---
 

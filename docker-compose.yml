@@ -1,6 +1,23 @@
+# docker compose up -d                      Starts only PostgreSQL, to work on AgentWeave itself.
+# docker compose --profile platform up -d   Starts the whole platform.
+
+x-platform: &platform
+  profiles: [platform]
+  # Built once, by the service migrate, which the others wait for.
+  image: ${COMPOSE_PROJECT_NAME}-platform
+  pull_policy: never
+  init: true
+  # Restarts what crashed. After a restart of the computer, start the platform again.
+  restart: on-failure
+
+x-database:
+  &database # The name of the service below. PGPASSWORD may contain characters that a URL may not.
+  DATABASE_URL: postgresql://agentweave@postgres:5432/agentweave
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+
 services:
   postgres:
-    # Includes the pgvector extension, which the planned memory features will need.
+    # Includes the pgvector extension, which memories need.
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_DB: agentweave
@@ -15,6 +32,79 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Updates the tables, then ends. The API and the worker wait for it.
+  migrate:
+    <<: *platform
+    build: .
+    command: migrate
+    restart: "no"
+    environment:
+      <<: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    <<: *platform
+    command: node start.mjs
+    working_dir: /app/apps/worker
+    env_file: .env
+    environment:
+      <<: *database
+      # It runs whatever it is sent, without authentication. Nothing outside this container needs to
+      # reach it, because it takes its work from the database. Do not change this or publish its port.
+      HOST: 127.0.0.1
+      PORT: "3070"
+    extra_hosts: &host
+      - host.docker.internal:host-gateway
+    depends_on: &migrated
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: &healthcheck
+        interval: 5s
+        timeout: 5s
+        retries: 10
+        start_period: 60s
+      test: ["CMD", "healthy", "http://127.0.0.1:3070/health"]
+
+  api:
+    <<: *platform
+    command: node dist/server.js
+    working_dir: /app/apps/api
+    env_file: .env
+    environment:
+      <<: *database
+      # All addresses of the container. Only the port below makes it reachable from outside.
+      AGENTWEAVE_API_HOST: 0.0.0.0
+      AGENTWEAVE_API_PORT: "3000"
+    ports:
+      - "127.0.0.1:${AGENTWEAVE_API_PORT:-3000}:3000"
+    extra_hosts: *host
+    depends_on: *migrated
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "healthy", "http://127.0.0.1:3000/health"]
+
+  dashboard:
+    <<: *platform
+    command: node node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3001
+    working_dir: /app/apps/dashboard
+    # Only what it needs, so no .env: it uses neither the database nor the providers' keys.
+    environment:
+      AGENTWEAVE_API_URL: http://api:3000
+      AGENTWEAVE_DASHBOARD_HOSTS: ${AGENTWEAVE_DASHBOARD_HOSTS:-}
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "healthy", "http://127.0.0.1:3001/icon.svg"]
 
 volumes:
   postgres_data:

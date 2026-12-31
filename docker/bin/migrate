@@ -1,0 +1,6 @@
+#!/bin/sh
+# Creates or updates AgentWeave's tables, then those of the worker's queue. Can be repeated.
+set -e
+node /app/packages/database/dist/cli/migrate.js
+cd /app/apps/worker
+exec node node_modules/@workflow/world-postgres/bin/setup.js

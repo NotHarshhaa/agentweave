@@ -58,6 +58,7 @@ down.
 
 - **Keep its port private.** The workflow route runs whatever it is sent, without authentication. The
   worker listens on `127.0.0.1` unless you set `HOST`.
+  In Docker, that is only its own container, so not even the API's container can reach it.
 - **Start it with `start.mjs`.** This sets what recovery depends on, and refuses unsafe values.
 - **Recovery took 25 to 58 seconds** in the crash test. `WORKFLOW_POSTGRES_JOB_LOCK_STALE_SECONDS`,
   30 by default here, must be the same for every worker.
