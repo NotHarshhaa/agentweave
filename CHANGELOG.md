@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **One command starts everything.** `docker compose --profile platform up -d` builds and starts the database, the worker, the API and the dashboard, and updates the tables first. It needs neither Node.js nor pnpm. `docker compose exec api user invite admin` then prints the link for the first account. Without the profile, `docker compose up -d` still starts only PostgreSQL. No images are published yet, so they are built from your clone. See [Getting started](README.md#getting-started).
+
 ## 0.2.0 — Platform (2026-12-31)
 
 AgentWeave is now a platform you can run: a dashboard, an HTTP API and a worker, with accounts, workflows, memory, evaluation and cost tracking. To set it up, follow [Getting started](README.md#getting-started). To update from 0.1.0, follow [Updating](README.md#updating).

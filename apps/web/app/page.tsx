@@ -84,18 +84,18 @@ const plannedCount = capabilities.flatMap(({ planned }) => planned).length;
 const steps = [
   {
     title: "Get the code",
-    text: "You need Node.js 22.12 or later, pnpm 12 and Docker.",
-    command: `git clone ${GITHUB_URL}.git\ncd agentweave\npnpm install\ncp .env.example .env`,
+    text: "You need Git and Docker. Then put your model provider's API key in .env. The settings are for Google Gemini, and can be changed there.",
+    command: `git clone ${GITHUB_URL}.git\ncd agentweave\ncp .env.example .env`,
   },
   {
-    title: "Run your first agent",
-    text: "Put your model provider's API key in .env first. The example uses Google Gemini.",
-    command: 'docker compose up -d\npnpm db:migrate\npnpm example "What is 17.5% of 2340?"',
+    title: "Start the platform",
+    text: "Starts the database, the worker, the API and the dashboard. The first time takes several minutes, because it builds them.",
+    command: "docker compose --profile platform up -d",
   },
   {
     title: "Open the dashboard",
-    text: "Run each command in its own terminal. The last one prints a link with which you create your account.",
-    command: "pnpm worker\npnpm api\npnpm dashboard\npnpm user invite admin",
+    text: "This prints a link with which you create your account. Then run the built-in assistant, or build your own agent.",
+    command: "docker compose exec api user invite admin",
   },
 ];
 
@@ -112,8 +112,9 @@ const built = [
   "Evaluation datasets and regression tests",
   "Tracing, cost tracking and budgets",
   "Organizations, projects and audit logs",
+  "Docker Compose deployment",
 ];
-const planned = ["Docker, Kubernetes and Vercel deployment"];
+const planned = ["Kubernetes and Vercel deployment"];
 
 export default function HomePage() {
   return (

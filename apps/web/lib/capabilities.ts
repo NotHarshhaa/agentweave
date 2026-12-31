@@ -173,8 +173,8 @@ export const capabilities: Capability[] = [
     id: "operations",
     label: "Deployment and operations",
     text: "Bring agents to production, and keep them running there.",
-    built: ["Agent versions", "Return to an earlier version", "Several workers at once"],
-    planned: ["Environments", "Docker", "Kubernetes", "Vercel deployment"],
+    built: ["Agent versions", "Return to an earlier version", "Several workers at once", "Docker"],
+    planned: ["Environments", "Kubernetes", "Vercel deployment"],
     shape: servers,
   },
 ];

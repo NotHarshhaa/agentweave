@@ -1,0 +1,30 @@
+# Never in an image: it holds API keys.
+**/.env
+**/.env.*
+
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/.turbo
+**/.output
+**/.nitro
+**/.workflow-data
+**/.swc
+**/.next
+**/next-env.d.ts
+**/*.tsbuildinfo
+**/*.log
+**/*.md
+**/test
+coverage
+
+# Not part of the platform. pnpm only needs the website's package.json, to check the lockfile.
+apps/web/*
+!apps/web/package.json
+apps/worker/crash-test
+assets
+docs
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,3 @@
+#!/bin/sh
+# For the health checks in docker-compose.yml: succeeds if the address answers without an error.
+exec node -e 'fetch(process.argv[1]).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' "$1"
