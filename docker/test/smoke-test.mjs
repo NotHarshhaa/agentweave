@@ -23,6 +23,18 @@ function docker(...args) {
   });
 }
 
+/** Docker returns when the dashboard's container has started, which is a moment before it answers. */
+async function start() {
+  docker("--profile", "platform", "up", "-d");
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const response = await fetch(`${DASHBOARD}/sign-in`).catch(() => undefined);
+    await response?.text();
+    if (response?.ok) return;
+    await sleep(1000);
+  }
+  throw new Error("The dashboard did not answer within a minute.");
+}
+
 async function call(method, path, body) {
   const response = await fetch(DASHBOARD + path, {
     method,
@@ -76,7 +88,7 @@ async function runAssistant() {
 await new Promise((resolve) => model.listen(4999, "0.0.0.0", resolve));
 try {
   console.log("Starting the platform");
-  docker("--profile", "platform", "up", "-d");
+  await start();
 
   console.log("Joining with the printed link");
   const token = /\/join#(\S+)/.exec(docker("exec", "-T", "api", "user", "invite", "admin"))?.[1];
@@ -88,7 +100,7 @@ try {
 
   console.log("Stopping and starting again");
   docker("--profile", "platform", "down");
-  docker("--profile", "platform", "up", "-d");
+  await start();
   await call("POST", "/api/session/sign-in", account);
   assert.equal((await call("GET", `/api/v1/executions/${first}`)).status, "completed");
   await runAssistant();
