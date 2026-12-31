@@ -75,7 +75,7 @@ AgentWeave aims to become a unified platform where developers can:
 
 ---
 
-> **Early development.** v0.2.0 is the first version with the HTTP API, the dashboard, multi-agent workflows, memory, evaluation, user accounts, cost tracking and tracing. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
+> **Early development.** v0.3.0 starts the whole platform with one Docker command. See the [roadmap](#roadmap) and the [known limits](CHANGELOG.md#known-limits).
 
 ---
 

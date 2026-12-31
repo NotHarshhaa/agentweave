@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — Docker (2026-12-31)
+
+Setting up AgentWeave now takes Git, Docker and one command, instead of Node.js, pnpm and three terminals. To update from 0.2.0, follow [Updating](README.md#updating). The database does not change.
 
 - **One command starts everything.** `docker compose --profile platform up -d` builds and starts the database, the worker, the API and the dashboard, and updates the tables first. It needs neither Node.js nor pnpm. `docker compose exec api user invite admin` then prints the link for the first account. Without the profile, `docker compose up -d` still starts only PostgreSQL. No images are published yet, so they are built from your clone. See [Getting started](README.md#getting-started).
+- **Tested on Linux.** CI builds the image on x64 and ARM, starts the platform as the README says, and runs an agent from the dashboard.
+
+### Known limits
+
+- There are no npm packages or published Docker images yet. Docker builds AgentWeave from a clone of the repository.
+- The API and the dashboard can only be opened on the computer they run on. To share them, put a proxy that adds HTTPS in front. Never expose the worker, which has no access control.
+- In Docker, an MCP server on your own computer cannot get a token over plain HTTP, because AgentWeave sends tokens only to `https` or `localhost` addresses. Use HTTPS, or run AgentWeave from source.
+- Runs of `ToolLoopRuntime` stop with the process that started them. Use `DurableRuntime`, the HTTP API or the dashboard for runs that survive a crash.
+- Prompts, tool inputs and tool outputs are stored as plain text.
 
 ## 0.2.0 — Platform (2026-12-31)
 

@@ -50,3 +50,28 @@ jobs:
           pnpm db:generate
           git add --intent-to-add packages/database/migrations
           git diff --exit-code packages/database/migrations
+
+  # Builds the image, and does what the README tells new users to do.
+  docker:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Use the test's own model server
+        run: |
+          sed -e 's|^AGENTWEAVE_PROVIDER=.*|AGENTWEAVE_PROVIDER=openai-compatible|' \
+            -e 's|^OPENAI_COMPATIBLE_BASE_URL=.*|OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:4999/v1|' \
+            .env.example > .env
+      - run: node docker/test/smoke-test.mjs
+      - name: Show the logs
+        if: failure()
+        run: |
+          docker compose --profile platform ps -a
+          docker compose --profile platform logs --tail 200

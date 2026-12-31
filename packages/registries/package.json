@@ -1,6 +1,6 @@
 {
   "name": "@agentweave/registries",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The agents, tools and model providers of this deployment, shared by the API and the worker",
   "license": "MIT",
