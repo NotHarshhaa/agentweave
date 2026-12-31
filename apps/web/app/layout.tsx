@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(host ? `https://${host}` : "http://localhost:3002"),
   title,
   description,
-  openGraph: { title, description, type: "website", siteName: "AgentWeave" },
+  openGraph: { title, description, url: "/", type: "website", siteName: "AgentWeave" },
   twitter: { card: "summary_large_image", title, description },
 };
 
