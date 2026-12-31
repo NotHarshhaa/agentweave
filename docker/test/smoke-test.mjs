@@ -1,4 +1,3 @@
-/* global fetch */
 // Follows "Getting started" in the README as a new user would: starts the platform with Docker,
 // joins with the printed link, and runs the built-in assistant from the dashboard. CI runs it.
 //
