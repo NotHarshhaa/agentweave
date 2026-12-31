@@ -5,13 +5,18 @@
   </picture>
 </p>
 
-<h1 align="center"><strong>AgentWeave</strong></h1>
+<p align="center">
+  <img src="assets/logo.svg" alt="AgentWeave logo" width="96" height="96">
+</p>
+
+<h1 align="center">AgentWeave</h1>
 
 <p align="center"><strong>Open-source AI Agent Engineering Platform</strong></p>
 
-<p align="center">Build. Orchestrate. Evaluate. Observe. Deploy.</p>
-
-<p align="center">An engineering platform for building, managing, orchestrating, and operating production-grade AI agents using Vercel AI SDK.</p>
+<p align="center">
+  Build, orchestrate, evaluate, observe, and deploy production-grade AI agents.<br>
+  Written in TypeScript, on the Vercel AI SDK.
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/TypeScript-6.0-black?style=flat-square&labelColor=black&logo=typescript&logoColor=white" alt="TypeScript" />
